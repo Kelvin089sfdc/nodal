@@ -1,0 +1,37 @@
+# Paquetes generados (se publican en Releases, no en el repositorio)
+dist/
+*.zip
+*.xpi
+*.crx
+
+# Claves y secretos: nunca deben subirse
+*.pem
+*.key
+.env
+.env.*
+
+# Dependencias y salidas de herramientas
+node_modules/
+web-ext-artifacts/
+coverage/
+*.log
+
+# Temporales y respaldos
+*.tmp
+*.bak
+*.orig
+*~
+
+# Editores y configuración local
+.vscode/
+.idea/
+.claude/
+*.code-workspace
+*.swp
+
+# Sistema operativo
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+.DS_Store

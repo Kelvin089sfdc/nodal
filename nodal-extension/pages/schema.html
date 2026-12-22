@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Schema Explorer · Nodal</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=2">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body class="tool-page">
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-icon.svg" alt=""><span class="brand">Nodal</span><span class="sep"></span>
+    <h1>Schema Explorer</h1>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main>
+    <div class="sc-layout">
+      <section class="card sc-objects">
+        <div class="input-icon">
+          <span data-icon="search"></span>
+          <input id="objSearch" type="search" placeholder="Buscar objeto o prefijo (001)…" aria-label="Buscar objeto">
+        </div>
+        <div class="toolbar sc-obj-filters">
+          <select id="objKind" aria-label="Tipo de objeto">
+            <option value="all">Todos</option>
+            <option value="standard">Estándar</option>
+            <option value="custom">Custom</option>
+            <option value="setting">Custom Settings</option>
+          </select>
+          <label class="switch" title="Objetos de metadatos de la Tooling API"><input type="checkbox" id="tooling"><span class="slider"></span>Tooling</label>
+          <span id="objCount" class="muted rc-meta"></span>
+        </div>
+        <div id="objList" class="sc-obj-list" role="listbox" aria-label="Objetos"></div>
+      </section>
+
+      <section class="card sc-detail">
+        <div id="detailEmpty" class="empty-state">Elige un objeto de la lista para ver su prefijo, campos, tipos, picklists, fórmulas y relaciones hijas.</div>
+        <div id="detail" hidden>
+          <div class="record-head">
+            <h2 id="objTitle"></h2>
+            <span id="objApi" class="tag tag-object"></span>
+            <span id="objDoc" class="tag"></span>
+            <span class="spacer"></span>
+          </div>
+          <div class="record-meta" id="objMeta"></div>
+          <div class="record-links" id="objLinks"></div>
+          <div class="toolbar sc-sections">
+            <div class="btn-group" role="group" aria-label="Sección">
+              <button class="btn btn-sm active" type="button" data-section="fields">Campos <span id="nFields"></span></button>
+              <button class="btn btn-sm" type="button" data-section="children">Relaciones hijas <span id="nChildren"></span></button>
+              <button class="btn btn-sm" type="button" data-section="recordTypes">Record Types <span id="nRt"></span></button>
+            </div>
+            <div class="input-icon">
+              <span data-icon="search"></span>
+              <input id="fieldSearch" type="search" placeholder="Filtrar…" aria-label="Filtrar">
+            </div>
+            <select id="fieldType" aria-label="Filtrar por tipo"><option value="">Todos los tipos</option></select>
+            <label class="switch"><input type="checkbox" id="onlyCustom"><span class="slider"></span>Sólo custom</label>
+            <span class="spacer"></span>
+            <button id="copyTable" class="btn btn-sm" type="button" data-icon="copy">&nbsp;Copiar tabla</button>
+          </div>
+          <pre id="error" class="alert-error" hidden></pre>
+          <div class="table-wrap">
+            <table class="grid sc-table" id="table"></table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="schema.js"></script>
+</body>
+</html>

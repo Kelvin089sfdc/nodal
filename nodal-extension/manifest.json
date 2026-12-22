@@ -1,0 +1,84 @@
+{
+  "manifest_version": 3,
+  "name": "Nodal",
+  "short_name": "Nodal",
+  "version": "1.3.1",
+  "description": "Panel rápido para admins y developers de Salesforce: Data Export e Import (CSV y Excel), Bulk Jobs, API Names, Apex y más.",
+  "minimum_chrome_version": "116",
+  "incognito": "split",
+  "permissions": ["cookies", "storage", "unlimitedStorage", "notifications"],
+  "host_permissions": [
+    "https://*.salesforce.com/*",
+    "https://*.force.com/*",
+    "https://*.cloudforce.com/*",
+    "https://*.salesforce-setup.com/*",
+    "https://*.salesforce.mil/*",
+    "https://*.sfcrmproducts.cn/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.salesforce.com/*",
+        "https://*.force.com/*",
+        "https://*.cloudforce.com/*",
+        "https://*.salesforce-setup.com/*",
+        "https://*.salesforce.mil/*",
+        "https://*.sfcrmproducts.cn/*"
+      ],
+      "exclude_matches": [
+        "https://help.salesforce.com/*",
+        "https://trailhead.salesforce.com/*",
+        "https://developer.salesforce.com/*",
+        "https://www.salesforce.com/*",
+        "https://login.salesforce.com/*",
+        "https://test.salesforce.com/*",
+        "https://appexchange.salesforce.com/*",
+        "https://*.vf.force.com/*"
+      ],
+      "js": ["lib/browser-compat.js", "lib/icons.js", "content/api-names.js", "content/content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/nodal-icon.svg", "lib/theme.css"],
+      "matches": [
+        "https://*.salesforce.com/*",
+        "https://*.force.com/*",
+        "https://*.cloudforce.com/*",
+        "https://*.salesforce-setup.com/*",
+        "https://*.salesforce.mil/*",
+        "https://*.sfcrmproducts.cn/*"
+      ]
+    }
+  ],
+  "options_ui": {
+    "page": "pages/options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-panel": {
+      "description": "Mostrar u ocultar el panel de Nodal"
+    }
+  },
+  "action": {
+    "default_title": "Nodal",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

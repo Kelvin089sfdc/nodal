@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>REST Console · Nodal</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=2">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body class="tool-page">
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-icon.svg" alt=""><span class="brand">Nodal</span><span class="sep"></span>
+    <h1>REST Console</h1>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main>
+    <section class="card rc-card">
+      <div class="rc-line">
+        <select id="method" class="rc-method" aria-label="Método HTTP">
+          <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+        </select>
+        <div class="rc-url">
+          <input id="url" type="text" spellcheck="false" autocomplete="off" aria-label="Endpoint"
+            placeholder="/services/data/v62.0/limits  ·  /tooling/sobjects  ·  /query?q=SELECT+Id+FROM+Account"
+            aria-expanded="false" aria-controls="urlDd">
+          <div id="urlDd" class="dropdown rc-dd" role="listbox" hidden></div>
+        </div>
+        <button id="sendBtn" class="btn btn-primary" type="button" data-icon="play">&nbsp;Enviar</button>
+      </div>
+      <div class="muted rc-hint">
+        Las rutas relativas (<code>/limits</code>, <code>/tooling/…</code>) se resuelven contra <code id="basePath">/services/data/v62.0</code>.
+        <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> envía · <span class="kbd">↓</span> sugerencias
+      </div>
+
+      <div id="bodyWrap" class="rc-body" hidden>
+        <div class="toolbar">
+          <b class="rc-label">Body (JSON)</b>
+          <span id="jsonState" class="badge badge-neutral">Vacío</span>
+          <span class="spacer"></span>
+          <button id="formatBody" class="btn btn-sm" type="button" data-icon="braces">&nbsp;Formatear</button>
+        </div>
+        <textarea id="body" spellcheck="false" class="code" rows="8" aria-label="Cuerpo de la petición" placeholder='{ "Name": "Acme" }'></textarea>
+      </div>
+    </section>
+
+    <section class="card results-card">
+      <div class="toolbar">
+        <h2 class="card-title">Respuesta</h2>
+        <span id="status" class="badge badge-neutral">Sin enviar</span>
+        <span id="meta" class="muted rc-meta"></span>
+        <span class="spacer"></span>
+        <div class="btn-group" role="group" aria-label="Vista">
+          <button id="viewTree" class="btn btn-sm active" type="button" data-icon="braces">&nbsp;Árbol</button>
+          <button id="viewRaw" class="btn btn-sm" type="button">Texto</button>
+        </div>
+        <button id="expandAll" class="btn btn-sm" type="button">Expandir</button>
+        <button id="collapseAll" class="btn btn-sm" type="button">Colapsar</button>
+        <button id="copyResp" class="btn btn-sm" type="button" disabled data-icon="copy">&nbsp;Copiar</button>
+        <button id="dlResp" class="btn btn-sm" type="button" disabled data-icon="download">&nbsp;Descargar</button>
+      </div>
+      <details id="headersBox" class="rc-headers" hidden>
+        <summary>Cabeceras de respuesta</summary>
+        <table class="grid" id="headersTable"></table>
+      </details>
+      <pre id="error" class="alert-error" hidden></pre>
+      <div class="table-wrap rc-resp">
+        <div id="respTree"></div>
+        <pre id="respRaw" class="rc-raw" hidden></pre>
+        <div class="empty-state" id="empty">Elige un endpoint y pulsa Enviar. Las rutas <code>/services/data/…</code> de la respuesta se pueden abrir con un clic.</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="rest-console.js"></script>
+</body>
+</html>

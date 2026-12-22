@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <!-- Nodal · "N" de nodos: tres trazos conectados por dos nodos teal. -->
+  <defs>
+    <linearGradient id="nodal-stroke" x1="24" y1="24" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00A1E0" />
+      <stop offset="100%" stop-color="#0176D3" />
+    </linearGradient>
+    <linearGradient id="nodal-node" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22D3C5" />
+      <stop offset="100%" stop-color="#06A59A" />
+    </linearGradient>
+  </defs>
+  <g stroke="url(#nodal-stroke)" stroke-width="14" stroke-linecap="round">
+    <path d="M32 96V58" />
+    <path d="M50.4 50.4 77.6 77.6" />
+    <path d="M96 32V70" />
+  </g>
+  <circle cx="32" cy="32" r="13" fill="url(#nodal-node)" />
+  <circle cx="96" cy="96" r="13" fill="url(#nodal-node)" />
+</svg>

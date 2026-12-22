@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Show All Data · Nodal</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=2">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-icon.svg" alt=""><span class="brand">Nodal</span><span class="sep"></span>
+    <h1>Show All Data</h1>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="record-head">
+        <div class="stack" style="gap:6px;min-width:0">
+          <div class="toolbar" style="gap:8px">
+            <h2 id="recTitle">Cargando registro…</h2>
+            <span id="objTag" class="tag tag-object" hidden></span>
+            <span id="docTag" class="tag" hidden></span>
+          </div>
+          <div class="record-meta" id="recMeta"></div>
+          <div class="record-links" id="recLinks"></div>
+        </div>
+        <span class="spacer"></span>
+        <form id="gotoForm" class="toolbar" style="gap:6px">
+          <input id="gotoId" placeholder="Otro Id de registro…" spellcheck="false" class="mono" style="width:220px" aria-label="Id de registro">
+          <button class="btn" type="submit">Ver</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card grow">
+      <div class="toolbar">
+        <div class="sa-filter">
+          <div class="input-icon" style="width:300px">
+            <span data-icon="search"></span>
+            <input id="search" type="search" placeholder="Filtrar campos…  ( / para enfocar )" aria-label="Filtrar campos">
+          </div>
+          <select id="searchScope" class="qe-select" aria-label="Buscar en">
+            <option value="all">Todo</option>
+            <option value="label">Label</option>
+            <option value="api">API Name</option>
+            <option value="value">Value</option>
+          </select>
+        </div>
+        <label class="switch"><input type="checkbox" id="hideEmpty"><span class="slider"></span>Ocultar vacíos</label>
+        <label class="switch"><input type="checkbox" id="onlyEditable"><span class="slider"></span>Solo editables</label>
+        <span class="spacer"></span>
+        <span id="count" class="muted" style="font-size:13px"></span>
+        <div class="btn-group" role="group" aria-label="Vista">
+          <button id="viewTable" class="btn btn-sm active" data-icon="table">&nbsp;Tabla</button>
+          <button id="viewJson" class="btn btn-sm" data-icon="braces">&nbsp;JSON</button>
+        </div>
+        <button id="reloadBtn" class="btn btn-sm btn-icon" title="Recargar registro" aria-label="Recargar registro" data-icon="refresh"></button>
+        <span id="status" class="badge badge-info">Cargando…</span>
+      </div>
+
+      <pre id="error" class="alert-error" hidden></pre>
+
+      <div class="table-wrap" id="tableWrap">
+        <table class="grid fields-grid" id="grid"></table>
+      </div>
+
+      <div class="table-wrap json-wrap" id="jsonWrap" hidden>
+        <div class="json-bar">
+          <button id="jsonExpand" class="btn btn-sm">Expandir todo</button>
+          <button id="jsonCollapse" class="btn btn-sm">Colapsar todo</button>
+          <span class="spacer"></span>
+          <button id="jsonCopy" class="btn btn-sm" data-icon="copy">&nbsp;Copiar JSON</button>
+        </div>
+        <div id="json"></div>
+      </div>
+
+      <div class="save-bar" id="saveBar" hidden>
+        <strong id="saveCount"></strong>
+        <span class="muted">Doble clic en un valor para editarlo · Enter confirma · Esc cancela</span>
+        <span class="spacer"></span>
+        <button id="discardBtn" class="btn">Descartar</button>
+        <button id="saveBtn" class="btn btn-primary">Guardar cambios</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="show-all.js"></script>
+</body>
+</html>

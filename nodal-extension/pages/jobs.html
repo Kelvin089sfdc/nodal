@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Bulk Jobs · Nodal</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=2">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body class="tool-page jb-page">
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-icon.svg" alt=""><span class="brand">Nodal</span><span class="sep"></span>
+    <h1>Bulk Jobs</h1>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main>
+    <section class="card results-card" aria-label="Jobs de Bulk API 2.0">
+      <div class="toolbar">
+        <div class="btn-group" role="group" aria-label="Tipo de job">
+          <button class="btn btn-sm active" type="button" data-kind="" aria-pressed="true">Todos</button>
+          <button class="btn btn-sm" type="button" data-kind="query" aria-pressed="false">Query</button>
+          <button class="btn btn-sm" type="button" data-kind="ingest" aria-pressed="false">Ingest</button>
+        </div>
+        <select id="stateFilter" class="jb-select" aria-label="Estado del job">
+          <option value="">Todos los estados</option>
+          <option value="InProgress">InProgress · en curso</option>
+          <option value="JobComplete">JobComplete · completados</option>
+          <option value="Failed">Failed · fallidos</option>
+          <option value="Aborted">Aborted · abortados</option>
+        </select>
+        <div class="input-icon">
+          <span data-icon="search"></span>
+          <input id="search" type="search" placeholder="Job ID u objeto…" aria-label="Buscar por Job ID u objeto">
+        </div>
+        <label class="switch" title="Sólo los query jobs lanzados desde Data Export en este navegador"><input type="checkbox" id="onlyMine"><span class="slider"></span>Desde Nodal</label>
+        <span class="spacer"></span>
+        <span id="status" class="badge badge-neutral">Conectando…</span>
+        <button id="soundBtn" class="btn btn-icon qe-sound" type="button" aria-pressed="true" aria-label="Sonido al terminar un job" data-tip="Sonido al terminar: activado" data-icon="bell"></button>
+        <button id="refreshBtn" class="btn btn-icon" type="button" aria-label="Actualizar la lista" title="Actualizar la lista" data-icon="refresh"></button>
+      </div>
+      <div id="job" hidden></div>
+      <div id="parts" hidden></div>
+      <pre id="error" class="alert-error" hidden></pre>
+      <div class="table-wrap">
+        <table class="grid jb-table" id="grid" hidden>
+          <thead>
+            <tr><th>Job ID</th><th>Tipo</th><th>Objeto</th><th>Operación</th><th>Estado</th><th>Procesados</th><th>Fallidos</th><th>Inicio</th><th>Fin</th><th>Tiempo total</th><th>Acciones</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty-state" id="empty">Buscando jobs en la org…</div>
+      </div>
+      <div class="toolbar">
+        <span id="count" class="muted rc-meta"></span>
+        <button id="moreBtn" class="btn btn-sm" type="button" hidden>Mostrar más</button>
+        <span class="spacer"></span>
+        <span id="updated" class="muted rc-meta"></span>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detail" class="qe-dialog jb-detail" aria-labelledby="detailTitle">
+    <div class="json-bar">
+      <b id="detailTitle"></b>
+      <span class="spacer"></span>
+      <button class="btn btn-sm btn-icon" type="button" id="detailClose" aria-label="Cerrar" data-icon="x"></button>
+    </div>
+    <div id="detailBody" class="qe-dialog-body"></div>
+  </dialog>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="jobs.js"></script>
+</body>
+</html>

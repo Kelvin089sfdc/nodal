@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Data Import · Nodal</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=2">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body class="tool-page di-page">
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-icon.svg" alt=""><span class="brand">Nodal</span><span class="sep"></span>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <h1 class="di-title">Data Import</h1>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+    <button id="helpBtn" class="tb-icon" type="button" aria-label="Ayuda de Data Import" data-tip="Ayuda" data-icon="help"></button>
+    <button id="connBtn" class="tb-icon tb-wait" type="button" aria-label="Estado de la conexión" data-tip="Conectando…" data-icon="refresh"></button>
+  </header>
+
+  <main>
+    <div class="di-top">
+      <!-- ============ Configure Import ============ -->
+      <section class="card di-card di-config" aria-labelledby="cfgTitle">
+        <h2 class="di-card-title" id="cfgTitle">Configure Import</h2>
+        <div class="di-grid">
+          <label class="field"><span>API Type</span>
+            <select id="apiType">
+              <option value="rest">REST (default)</option>
+              <option value="tooling">Tooling</option>
+              <option value="bulk">Bulk API 2.0</option>
+            </select>
+          </label>
+          <label class="field"><span>Action</span>
+            <select id="action">
+              <option value="insert">Insert</option>
+              <option value="update">Update</option>
+              <option value="upsert">Upsert</option>
+              <option value="delete">Delete</option>
+            </select>
+          </label>
+
+          <div class="field di-object">
+            <span id="objectLabel">Object</span>
+            <div class="di-object-row">
+              <input id="object" type="text" spellcheck="false" autocomplete="off" placeholder="Account, Contact, MiObjeto__c…"
+                aria-labelledby="objectLabel" aria-describedby="objectMsg" aria-controls="objectDd" aria-expanded="false">
+              <button id="objectSearch" class="btn-round" type="button" aria-label="Buscar objeto" data-tip="Buscar objeto" data-icon="search"></button>
+              <div id="objectDd" class="dropdown di-obj-dd" role="listbox" hidden></div>
+            </div>
+            <span id="objectMsg" class="di-msg" aria-live="polite"></span>
+          </div>
+          <label class="field" id="extIdWrap" hidden><span>Campo External Id</span>
+            <select id="extId"></select>
+          </label>
+
+          <div class="field di-data" id="dataBox">
+            <div class="di-data-head">
+              <label for="data">Data</label>
+              <button id="fileBtn" class="btn btn-sm" type="button" data-icon="upload">&nbsp;Cargar archivo</button>
+              <input id="fileInput" type="file" accept=".csv,.tsv,.tab,.txt,.xlsx,.xlsm,.xls,text/csv,text/tab-separated-values,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+            </div>
+            <textarea id="data" spellcheck="false" placeholder="Pega aquí los datos, o suelta un archivo .csv, .tsv o de Excel (.xlsx / .xls)" aria-describedby="dataInfo"></textarea>
+            <div id="fileCard" class="di-file" hidden>
+              <span class="di-file-icon" data-icon="table"></span>
+              <div class="di-file-text">
+                <b id="fileName"></b><span id="fileSize" class="muted"></span>
+                <label id="sheetWrap" class="di-sheet" hidden><span>Hoja</span><select id="fileSheet" aria-label="Hoja del libro de Excel"></select></label>
+              </div>
+              <button id="fileRemove" class="btn btn-sm" type="button" data-icon="x">&nbsp;Quitar</button>
+            </div>
+            <span id="dataInfo" class="di-msg muted" aria-live="polite"></span>
+          </div>
+          <div class="di-side">
+            <label class="field"><span>Batch size</span>
+              <input id="batchSize" type="number" min="1" max="200" value="200">
+            </label>
+            <label class="field"><span>Threads</span>
+              <input id="threads" type="number" min="1" max="10" value="6">
+            </label>
+            <label class="field"><span>Fechas</span>
+              <select id="dateFormat">
+                <option value="auto">Auto</option>
+                <option value="dmy">DD/MM/AAAA</option>
+                <option value="mdy">MM/DD/AAAA</option>
+              </select>
+            </label>
+            <label class="field"><span>Decimales</span>
+              <select id="numberFormat">
+                <option value="auto">Auto</option>
+                <option value=",">1.234,56</option>
+                <option value=".">1,234.56</option>
+              </select>
+            </label>
+            <label class="switch di-null" title="Activo: una celda vacía envía null y borra el valor del campo. Inactivo: se ignora. #N/A siempre borra.">
+              <input type="checkbox" id="emptyNull"><span class="slider"></span>Vacías = null
+            </label>
+          </div>
+
+          <div class="field di-headers">
+            <span id="headersLabel">Custom Headers</span>
+            <div class="di-headers-row">
+              <textarea id="headers" rows="1" spellcheck="false" autocomplete="off" placeholder="Press ↓ for suggestions"
+                aria-labelledby="headersLabel" aria-controls="headersDd" aria-expanded="false"></textarea>
+              <div id="headersDd" class="dropdown di-hdr-dd" role="listbox" hidden></div>
+            </div>
+            <span id="headersMsg" class="di-msg"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Field Mapping ============ -->
+      <section class="card di-card di-mapping" aria-labelledby="mapTitle">
+        <div class="di-card-head">
+          <h2 class="di-card-title" id="mapTitle">Field Mapping</h2>
+          <span id="mapSummary" class="di-map-summary"></span>
+        </div>
+        <div id="detectNote" class="di-detect" hidden></div>
+        <div id="mapping" class="di-map-list"></div>
+        <div id="validation" class="alert-warn" hidden></div>
+      </section>
+    </div>
+
+    <!-- ============ Acciones y filtros ============ -->
+    <section class="card di-card di-actions" aria-label="Acciones">
+      <div class="di-actions-left">
+        <button id="runBtn" class="btn btn-primary" type="button" disabled data-icon="play">&nbsp;Run Insert</button>
+        <button id="cancelBtn" class="btn" type="button" disabled data-icon="x">&nbsp;Cancel Queued</button>
+        <button id="retryBtn" class="btn" type="button" disabled data-icon="refresh">&nbsp;Retry Failed</button>
+        <div class="btn-group" role="group" aria-label="Copiar resultados">
+          <button id="copyExcel" class="btn" type="button" disabled data-icon="copy">&nbsp;Copy (Excel format)</button>
+          <button id="copyCsv" class="btn" type="button" disabled>Copy (CSV)</button>
+        </div>
+      </div>
+      <div class="di-filters" role="group" aria-label="Filtrar filas por estado">
+        <label class="di-check st-queued"><input type="checkbox" data-status="queued" checked><span id="nQueued">0</span>&nbsp;Queued</label>
+        <label class="di-check st-processing"><input type="checkbox" data-status="processing" checked><span id="nProcessing">0</span>&nbsp;Processing</label>
+        <label class="di-check st-succeeded"><input type="checkbox" data-status="ok" checked><span id="nOk">0</span>&nbsp;Succeeded</label>
+        <label class="di-check st-failed"><input type="checkbox" data-status="err" checked><span id="nErr">0</span>&nbsp;Failed</label>
+      </div>
+      <div class="di-actions-right">
+        <div class="di-copyopts">
+          <button id="copyOptsBtn" class="btn" type="button" aria-expanded="false" aria-controls="copyOpts" data-icon="sliders">&nbsp;Copy Options</button>
+          <div id="copyOpts" class="dropdown di-copyopts-dd" hidden>
+            <div class="dd-section">Incluir al copiar</div>
+            <label class="di-opt"><input type="checkbox" data-opt="status" checked> Columnas de resultado (Estado, Id, Mensaje)</label>
+            <label class="di-opt"><input type="checkbox" data-opt="data" checked> Datos originales</label>
+            <label class="di-opt"><input type="checkbox" data-opt="visible" checked> Sólo filas visibles (según los filtros)</label>
+            <div class="dd-section">Más acciones</div>
+            <button id="copyIds" class="di-opt-btn" type="button" data-icon="copy">&nbsp;Copiar Ids correctos como lista IN</button>
+            <button id="dlCsv" class="di-opt-btn" type="button" data-icon="download">&nbsp;Descargar CSV</button>
+          </div>
+        </div>
+        <button id="skipUnknown" class="btn" type="button" disabled data-icon="skip">&nbsp;Skip all unknown fields</button>
+      </div>
+    </section>
+
+    <!-- ============ Resultados ============ -->
+    <section class="card di-card di-results results-card" aria-label="Resultados">
+      <div class="toolbar">
+        <span id="status" class="badge badge-neutral">Listo</span>
+        <span class="spacer"></span>
+        <span id="rowsInfo" class="muted rc-meta"></span>
+      </div>
+      <div id="job" hidden></div>
+      <pre id="error" class="alert-error" hidden></pre>
+      <div class="table-wrap" id="tableWrap">
+        <table class="grid" id="grid"></table>
+        <div class="empty-state" id="empty">Las filas aparecerán aquí con su estado, el Id resultante y el mensaje de Salesforce.</div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="helpDialog" class="qe-dialog di-help">
+    <div class="json-bar">
+      <b>Cómo usar Data Import</b>
+      <span class="spacer"></span>
+      <button class="btn btn-sm btn-icon" type="button" id="helpClose" aria-label="Cerrar" data-icon="x"></button>
+    </div>
+    <div class="qe-dialog-body">
+      <ol>
+        <li><b>Pega</b> desde Excel, CSV o la exportación del Query Editor. Para muchas filas usa <b>Cargar archivo</b> o arrastra un <code>.csv</code>, <code>.tsv</code> o libro de Excel (<code>.xlsx</code> / <code>.xls</code>): se lee en este equipo, sin subirlo a ningún sitio. Si el libro tiene varias hojas se carga la primera con datos y puedes elegir otra. La primera fila son los API names o las etiquetas de los campos.</li>
+        <li>El <b>objeto se detecta solo</b>: por la columna <code>_</code> / <code>attributes.type</code> o por el prefijo de 3 caracteres de la columna <code>Id</code>.</li>
+        <li>Revisa <b>Field Mapping</b>: verde = se envía, azul = clave o lookup por External Id, rojo = desconocido (reasígnalo, ignóralo o usa <i>Skip all unknown fields</i>).</li>
+        <li>Pulsa <b>Run</b>. Cada fila pasa por <i>Queued → Processing → Succeeded / Failed</i>; los filtros de estado muestran u ocultan esas filas. Si cancelas o se corta, <b>Run</b> ofrece continuar sólo con las pendientes.</li>
+      </ol>
+      <h3>API Type</h3>
+      <ul>
+        <li><b>REST</b>: sObject Collections en lotes de <i>Batch size</i> (máx. 200), con <i>Threads</i> lotes en paralelo.</li>
+        <li><b>Tooling</b>: objetos de metadatos, un registro por llamada con <i>Threads</i> llamadas en paralelo (sin Upsert).</li>
+        <li><b>Bulk API 2.0</b>: para volúmenes grandes. Los datos se dividen en cargas de hasta 200.000 filas o 50 MB, con un job asíncrono por carga. <i>Cancel Queued</i> aborta el job en Salesforce y no envía las cargas que faltan.</li>
+      </ul>
+      <h3>Valores</h3>
+      <ul>
+        <li>Lookups por External Id: columna <code>Relacion.Campo</code>, p. ej. <code>Account.Codigo__c</code> u <code>Owner.Username</code>.</li>
+        <li>Fechas <code>DD/MM/AAAA</code> o <code>MM/DD/AAAA</code> (<i>Auto</i> lo deduce de los datos). Números <code>1.234,56</code> o <code>1,234.56</code>: si un valor como <code>1.234</code> admite dos lecturas, hay que elegir el formato en <i>Decimales</i>.</li>
+        <li>Booleanos <code>sí/true/1/x</code> y <code>no/false/0</code>. Una fila con un número, fecha o booleano que no se entiende no se envía y queda en <i>Failed</i> con el motivo.</li>
+        <li><b>Sin confirmar</b>: la fila se envió y no llegó respuesta. Comprueba en la org si se procesó; <i>Retry Failed</i> pregunta antes de reenviarla.</li>
+        <li><b>Excel</b>: las fechas y los números se leen con su valor exacto, sin depender de <i>Fechas</i> ni <i>Decimales</i> (que se aplican a los que estén escritos como texto). Un <code>15 %</code> se envía como <code>15</code>. Los códigos guardados como texto, o con un formato como <code>00000</code>, conservan sus ceros a la izquierda. De las fórmulas se lee su último resultado.</li>
+        <li>Celda vacía = se ignora (o <code>null</code> con <i>Vacías = null</i>); <code>#N/A</code> borra el valor.</li>
+      </ul>
+      <h3>Custom Headers</h3>
+      <p>Una cabecera por línea (<code>Nombre: valor</code>). Pulsa <span class="kbd">↓</span> para ver sugerencias: reglas de asignación, reglas de duplicados, elementos recientes y opciones de llamada.</p>
+    </div>
+  </dialog>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="data-import.js"></script>
+</body>
+</html>
