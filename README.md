@@ -53,6 +53,10 @@ Clona el repositorio y sigue los mismos pasos con la carpeta `nodal-extension`. 
 
 **Firefox**: abre `about:debugging` › **Este Firefox** › **Cargar complemento temporal** y elige `dist\firefox\manifest.json`, después de generar el build. Se retira al cerrar Firefox.
 
+## Manual de usuario
+
+El [manual](docs/manual/MANUAL.md) explica cada módulo paso a paso, con capturas, atajos y errores comunes.
+
 ## Generar el build
 
 Requiere Windows con PowerShell 5.1. No usa Node ni dependencias externas.
@@ -78,6 +82,7 @@ powershell -ExecutionPolicy Bypass -File nodal-extension\tools\verify.ps1
 │   ├── pages/           Páginas de cada herramienta
 │   ├── icons/
 │   └── tools/           Build y verificación
+├── docs/manual/         Manual de usuario
 └── dist/                Paquetes generados (no se versionan)
 ```
 
