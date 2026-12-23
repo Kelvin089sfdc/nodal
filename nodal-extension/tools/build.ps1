@@ -38,6 +38,25 @@ function ConvertTo-FirefoxManifest($m) {
   $m
 }
 
+# Deja $dst igual que $src sin vaciarla: el navegador puede tener cargada esa carpeta y, si le
+# faltan archivos al registrar el service worker, falla con "Status code: 10".
+function Sync-Folder($src, $dst) {
+  $keep = @{}
+  foreach ($f in Get-ChildItem -LiteralPath $src -Recurse -File) {
+    $rel = $f.FullName.Substring($src.Length + 1)
+    $keep[$rel] = $true
+    $to = Join-Path $dst $rel
+    [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to))
+    if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $f.FullName -Destination $to; continue }
+    if ((Get-FileHash -LiteralPath $to).Hash -eq (Get-FileHash -LiteralPath $f.FullName).Hash) { continue }
+    Copy-Item -LiteralPath $f.FullName -Destination "$to.new"
+    [IO.File]::Replace("$to.new", $to, [NullString]::Value) # nunca queda a medio escribir
+  }
+  Get-ChildItem -LiteralPath $dst -Recurse -File | Where-Object { -not $keep[$_.FullName.Substring($dst.Length + 1)] } | Remove-Item -Force
+  Get-ChildItem -LiteralPath $dst -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending |
+    Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } | Remove-Item -Force
+}
+
 # Todo archivo que nombra el manifiesto debe existir en el paquete.
 function Test-ManifestFiles($m, $dir) {
   $files = @($m.content_scripts | ForEach-Object { $_.js }) + @($m.web_accessible_resources | ForEach-Object { $_.resources })
@@ -60,13 +79,14 @@ function Write-Package($dir, $zipPath) {
 
 $version = (Read-Manifest).version
 foreach ($target in 'chromium', 'firefox') {
-  $dir = Join-Path $OutDir $target
-  if (Test-Path -LiteralPath $dir) {
-    # Solo se borra una carpeta generada antes por este script.
-    if (-not (Test-Path -LiteralPath (Join-Path $dir 'manifest.json'))) { throw "$dir existe y no parece un paquete de Nodal: no se borra." }
-    Remove-Item -LiteralPath $dir -Recurse -Force
-  }
-  [void](New-Item -ItemType Directory -Force -Path $dir)
+  $out = Join-Path $OutDir $target
+  # Solo se modifica una carpeta generada antes por este script.
+  if ((Test-Path -LiteralPath $out) -and -not (Test-Path -LiteralPath (Join-Path $out 'manifest.json'))) { throw "$out existe y no parece un paquete de Nodal: no se modifica." }
+  # El paquete se prepara y se comprueba aparte; a dist solo llega completo.
+  $dir = Join-Path ([IO.Path]::GetTempPath()) "nodal-build-$PID-$target"
+  [void](New-Item -ItemType Directory -Path $dir)
+  $dir = (Get-Item -LiteralPath $dir).FullName
+  try {
   foreach ($item in $folders) { Copy-Item -LiteralPath (Join-Path $root $item) -Destination $dir -Recurse }
   foreach ($item in $licenses) { Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $root) $item) -Destination $dir }
 
@@ -78,8 +98,11 @@ foreach ($target in 'chromium', 'firefox') {
     Copy-Item -LiteralPath (Join-Path $root 'manifest.json') -Destination $dir
   }
   Test-ManifestFiles $m $dir
+  [void](New-Item -ItemType Directory -Force -Path $out)
+  Sync-Folder $dir $out
 
   $zipPath = Join-Path $OutDir "nodal-$version-$target.zip"
   Write-Package $dir $zipPath
+  } finally { Remove-Item -LiteralPath $dir -Recurse -Force }
   '{0,-9} {1}  ({2:N0} KB)' -f $target, $zipPath, ((Get-Item -LiteralPath $zipPath).Length / 1KB)
 }

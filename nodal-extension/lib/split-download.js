@@ -47,9 +47,10 @@ export async function askSplit({ title, detail }) {
       h("div", { class: "sp-buttons" }, h("button", { class: "btn", type: "submit", value: "" }, "Cancelar"), go)));
   document.body.append(dialog);
   globalThis.NodalIcons.hydrate(dialog);
+  // Se espera a "close" y no a "submit": quitar el formulario antes de que el navegador termine
+  // de enviarlo deja el aviso "Form submission canceled because the form is not connected".
   const answer = await new Promise((resolve) => {
-    dialog.addEventListener("submit", (e) => resolve(e.submitter === go ? { split: select.value, bom: bom.checked } : null));
-    dialog.addEventListener("close", () => resolve(null)); // Escape
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok" ? { split: select.value, bom: bom.checked } : null));
     dialog.showModal();
     go.focus();
   });
