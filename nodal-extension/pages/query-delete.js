@@ -5,11 +5,11 @@
 // el Id y el mensaje de Salesforce de cada registro que falló.
 import { isFatalApiError } from "../lib/salesforce-api.js";
 import { claimNotice } from "../lib/job-store.js";
-import { h, copyText, toast, parseDelimited, toDelimited } from "../lib/ui.js";
+import { h, copyText, toast, parseDelimited, toDelimited, isProductionOrUnknown, productionWarning } from "../lib/ui.js";
 
 const Icons = globalThis.NodalIcons;
 const BULK_FROM = 2000;  // desde aquí se propone Bulk API 2.0 (recomendación de Salesforce)
-const TYPE_FROM = 10;           // desde aquí hay que escribir el objeto para confirmar
+const TYPE_FROM = 10;           // desde aquí hay que escribir el objeto para confirmar (en Producción, siempre)
 const BATCH = 200;              // máximo de sObject Collections
 const JOB_IDS = 250_000;        // Ids por job de Bulk API 2.0
 const FAIL_ROWS = 500;          // errores que se pintan en el resumen (el resto, con Copiar)
@@ -83,7 +83,8 @@ export function openDeleteDialog({ sf, sobject, tooling = false, ids, totalRows,
         methodCard("rest", "REST · sObject Collections", `${plural(Math.ceil(n / BATCH), "llamada", "llamadas")} de hasta ${BATCH} · progreso por lote`),
         methodCard("bulk", "Bulk API 2.0", `${n > JOB_IDS ? plural(Math.ceil(n / JOB_IDS), "job asíncrono", "jobs asíncronos") : "Un job asíncrono"} · recomendado desde ${fmt(BULK_FROM)} registros`));
 
-      const needType = n > TYPE_FROM;
+      const inProduction = isProductionOrUnknown();
+      const needType = inProduction || n > TYPE_FROM;
       const input = needType ? h("input", { type: "text", class: "qe-del-input", autocomplete: "off", spellcheck: "false", placeholder: sobject, "aria-label": `Escribe ${sobject} para confirmar` }) : null;
       const confirmBtn = h("button", { class: "btn btn-destructive", type: "button", "data-icon": "trash", disabled: needType }, "\u00a0Confirmar eliminación");
       const cancelBtn = h("button", { class: "btn", type: "button" }, "Cancelar");
@@ -106,6 +107,7 @@ export function openDeleteDialog({ sf, sobject, tooling = false, ids, totalRows,
           h("span", { class: "qe-del-count" }, fmt(n)),
           h("span", {}, n === 1 ? "registro de " : "registros de ", objTag, " se eliminarán")),
         h("p", { class: "qe-del-sub" }, scope),
+        inProduction ? h("div", { class: "qe-del-warn", role: "alert" }, h("b", {}, `${productionWarning()} Org: ${sf.apiHost}`)) : null,
         h("div", { class: "qe-del-warn", role: "note" }, h("span", { "data-icon": "alert" }), h("span", {}, warn)),
         methods,
         needType ? h("label", { class: "qe-del-type" }, h("span", {}, "Escribe ", h("b", {}, sobject), " para confirmar"), input) : null,

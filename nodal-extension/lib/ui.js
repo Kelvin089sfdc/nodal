@@ -167,8 +167,23 @@ export const isProductionOrUnknown = () => orgKind === "prod" || orgKind === "un
 export const productionWarning = () =>
   orgKind === "prod" ? "⚠ Estás en PRODUCCIÓN." : "⚠ No se pudo comprobar el tipo de org: trátala como PRODUCCIÓN.";
 
+let orgLookup = null;
+
+/**
+ * Pide confirmación antes de una acción que modifica datos en Producción (o si no se sabe qué org es).
+ * En Sandbox, Developer y Scratch devuelve true sin preguntar.
+ */
+export async function confirmInProduction(message) {
+  if (orgKind === "unknown" && orgLookup) await Promise.race([orgLookup, new Promise((r) => setTimeout(r, 5000))]);
+  return !isProductionOrUnknown() || confirm(`${productionWarning()}\n\n${message}\n\n¿Continuar?`);
+}
+
 /** Muestra nombre de la org y tipo de entorno (Sandbox / Developer / Producción). */
-export async function loadOrgInfo(sf) {
+export function loadOrgInfo(sf) {
+  return (orgLookup = readOrgInfo(sf));
+}
+
+async function readOrgInfo(sf) {
   sf.userInfo().catch(() => {}); // identidad de la sesión: detecta un cambio de usuario al renovarla
   try {
     const org = await sf.orgInfo();

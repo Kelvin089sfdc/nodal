@@ -24,7 +24,7 @@ export class SFError extends Error {
   constructor(status, body, url = "", { write = false } = {}) {
     // Escritura cortada por un proxy o por tiempo: Salesforce pudo llegar a aplicarla.
     const unknown = write && (status === 502 || status === 504);
-    super(formatError(status, body) + (unknown ? "\n\nNo se sabe si la operación llegó a aplicarse: compruébalo antes de repetirla." : ""));
+    super(formatError(status, body, url) + (unknown ? "\n\nNo se sabe si la operación llegó a aplicarse: compruébalo antes de repetirla." : ""));
     this.name = "SFError";
     this.status = status;
     this.unknown = unknown;
@@ -50,11 +50,20 @@ const isRead = (method, path) =>
 
 const isHtml = (s) => typeof s === "string" && /^\s*<(!doctype|html|head|body|script)/i.test(s);
 
-function formatError(status, body) {
-  let msg;
-  if (status === 414 || status === 431) {
-    return "La consulta es demasiado larga para la REST API. Reduce los campos o divide la lista de valores del filtro.";
+/** API Access Control: la org sólo admite apps aprobadas, así que la sesión del navegador no sirve para la API. */
+const API_RESTRICTED_RE = /not valid for use with the (REST )?API/i;
+
+function tooLongMessage(url) {
+  if (/\/tooling\/query\//.test(url)) return "La consulta es demasiado larga para la Tooling API. Reduce los campos o divide la lista de valores del filtro.";
+  if (/\/query(All)?\/\?/.test(url)) {
+    return "La consulta es demasiado larga para la REST API (el límite es de unos 16.000 caracteres).\n\nEn Data Export, activa Bulk API 2.0, que admite consultas más largas. También puedes reducir los campos o dividir la lista de valores del filtro.";
   }
+  return "La petición es demasiado larga para la REST API.";
+}
+
+function formatError(status, body, url) {
+  let msg;
+  if (status === 414 || status === 431) return tooLongMessage(url);
   if (isHtml(body)) {
     msg = `Salesforce respondió con una página web en lugar de datos (HTTP ${status}). Suele indicar mantenimiento, una restricción de IP o una sesión sin acceso a la API.`;
   } else if (Array.isArray(body) && body.length) {
@@ -72,7 +81,12 @@ function formatError(status, body) {
   } else {
     msg = `HTTP ${status}`;
   }
-  if (status === 401) msg += "\n\nLa sesión expiró o no es válida. Inicia sesión en Salesforce en otra pestaña y repite la acción: no hace falta recargar esta página.";
+  if (API_RESTRICTED_RE.test(msg)) {
+    msg += "\n\nEsta org restringe el uso de la API a las apps aprobadas (API Access Control). Volver a iniciar sesión no lo resuelve: consulta con el administrador de la org.";
+  } else if (status === 401) {
+    msg += "\n\nLa sesión expiró o no es válida. Inicia sesión en Salesforce en otra pestaña y repite la acción: no hace falta recargar esta página." +
+      "\n\nSi ya has iniciado sesión y el error continúa, la org puede tener restringido el uso de la API (API Access Control): consulta con su administrador.";
+  }
   return msg;
 }
 
@@ -108,6 +122,7 @@ export class SalesforceAPI {
     this._global = {};
     this._describe = {};
     this._user = null;
+    this._userLookup = null;
     this.storeId = undefined;
     this._renewing = null;
   }
@@ -282,8 +297,10 @@ export class SalesforceAPI {
   }
 
   async _describeGlobalCached(tooling) {
-    const storeKey = `dg:${this.orgId}:${this.apiVersion}:${tooling ? "t" : "d"}`;
-    const store = globalThis.NodalCompat.api?.storage?.session;
+    // La lista depende de los permisos: se guarda por usuario ("Login As" no debe ver la de otro).
+    const userId = await this.userInfo().then((u) => u.userId, () => null);
+    const storeKey = `dg:${this.orgId}:${userId}:${this.apiVersion}:${tooling ? "t" : "d"}`;
+    const store = userId ? globalThis.NodalCompat.api?.storage?.session : null;
     if (store) {
       try {
         const cached = (await store.get(storeKey))[storeKey];
@@ -550,14 +567,15 @@ export class SalesforceAPI {
   // ======================= Org y usuario =======================
 
   /** Usuario actual: { userId, orgId, name, username, email } */
-  async userInfo() {
-    if (!this._user) this._user = await this._withSession(() => this._fetchUser(this.sid).catch((e) => e), (r) => r?.status === 401);
-    if (this._user instanceof Error) {
-      const e = this._user;
-      this._user = null;
-      throw e;
-    }
-    return this._user;
+  userInfo() {
+    if (this._user) return Promise.resolve(this._user);
+    this._userLookup ||= this._withSession(() => this._fetchUser(this.sid).catch((e) => e), (r) => r?.status === 401)
+      .then((u) => {
+        if (u instanceof Error) throw u;
+        return (this._user = u);
+      })
+      .finally(() => (this._userLookup = null));
+    return this._userLookup;
   }
 
   /** Identidad de una sesión concreta (también se usa para comprobar que no cambió el usuario). */

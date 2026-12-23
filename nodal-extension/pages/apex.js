@@ -4,7 +4,7 @@
 // Saved Scripts (guardar / guardar como / renombrar / duplicar / eliminar, búsqueda por
 // nombre, etiqueta o código) y ejecuciones recientes en un panel lateral.
 import { SalesforceAPI, SFError, soqlString } from "../lib/salesforce-api.js";
-import { $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, download, timestamp, initTopbar, loadOrgInfo } from "../lib/ui.js";
+import { $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, download, timestamp, initTopbar, loadOrgInfo, confirmInProduction } from "../lib/ui.js";
 import { highlightApex, parseLog, renderLogEntries, renderLimitMeters, LOG_FILTERS } from "../lib/apex-log.js";
 import { notifyDesktop, fmtDuration } from "../lib/notify.js";
 import * as Scripts from "../lib/apex-store.js";
@@ -544,15 +544,20 @@ async function run() {
   if (!code.trim()) return toast("Escribe código Apex", "error");
   state.running = true;
   runBtn.disabled = true;
-  clearResult();
+  const release = () => {
+    state.running = false;
+    runBtn.disabled = false;
+  };
   if (!sf) {
+    clearResult();
     setBadge($("#compileBadge"), "info", "Conectando…");
-    if (!(await connect())) {
-      state.running = false;
-      runBtn.disabled = false;
-      return;
-    }
+    if (!(await connect())) return release();
   }
+  if (!(await confirmInProduction(`Vas a ejecutar Apex anónimo en ${sf.apiHost}. El código puede crear, modificar o borrar datos.`))) {
+    toast("Ejecución cancelada", "info");
+    return release();
+  }
+  clearResult();
   setBadge($("#compileBadge"), "info", "Ejecutando…");
   remember(code);
 

@@ -4,7 +4,7 @@
 // real (PATCH) con errores de validación por campo, Clone Record y enlace a la
 // definición de cada campo en Setup.
 import { SalesforceAPI, isRecordId, toId18, soqlString } from "../lib/salesforce-api.js";
-import { $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, initTopbar, loadOrgInfo, sortIndicator } from "../lib/ui.js";
+import { $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, initTopbar, loadOrgInfo, isProductionOrUnknown, productionWarning, confirmInProduction, sortIndicator } from "../lib/ui.js";
 import { notifyDesktop } from "../lib/notify.js";
 import { renderJson, setAllExpanded } from "../lib/json-view.js";
 
@@ -633,10 +633,15 @@ function updateSaveBar() {
 }
 
 async function save() {
+  if (!Object.keys(state.edits).length) return;
+  saveBtn.disabled = true;
+  const n = Object.keys(state.edits).length;
+  if (!(await confirmInProduction(`Vas a guardar ${n} cambio${n === 1 ? "" : "s"} en este registro de ${state.desc.label} (${sf.apiHost}).`))) {
+    saveBtn.disabled = false;
+    return;
+  }
   const body = { ...state.edits };
   const count = Object.keys(body).length;
-  if (!count) return;
-  saveBtn.disabled = true;
   setBadge(statusEl, "info", "Guardando…");
   hideError(errorEl);
   try {
@@ -716,6 +721,7 @@ async function cloneRecord(e) {
   const fields = cloneableFields();
   const skipped = state.desc.fields.filter((f) => f.unique && f.createable && state.record[f.name] != null).map((f) => f.name);
   const msg = [
+    isProductionOrUnknown() ? productionWarning() : "",
     `Se creará un registro nuevo de ${state.desc.label} (${state.desc.name}) copiando ${fields.length} campo${fields.length === 1 ? "" : "s"} con valor.`,
     skipped.length ? `No se copian los campos únicos: ${skipped.join(", ")}.` : "",
     "¿Crear el registro?",

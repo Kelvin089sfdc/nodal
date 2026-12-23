@@ -7,7 +7,7 @@
 // memoria y se pueden editar; los resultados mayores y los de Bulk API 2.0 viven en un
 // worker (query-large.js) y son de sólo lectura.
 import { isFatalApiError, isRecordId, toId18 } from "../lib/salesforce-api.js";
-import { h, toast, setBadge, showError, hideError, copyText, download, sortIndicator, toDelimited, timestamp } from "../lib/ui.js";
+import { h, toast, setBadge, showError, hideError, copyText, download, sortIndicator, toDelimited, timestamp, confirmInProduction } from "../lib/ui.js";
 import { renderJson } from "../lib/json-view.js";
 import { VirtualTable } from "../lib/virtual-table.js";
 import { dateFormatter, formatDates, isoTime, normalizeDates } from "../lib/date-format.js";
@@ -979,6 +979,12 @@ export class ResultsTable {
     if (!sf || !rows.length || this.saving) return;
     const { sobject, tooling } = this.meta;
     this.saving = true;
+    this._renderSaveBar();
+    if (!(await confirmInProduction(`Vas a guardar los cambios de ${plural(rows.length, "registro", "registros")} de ${sobject} en ${sf.apiHost}.`))) {
+      this.saving = false;
+      this._renderSaveBar();
+      return;
+    }
     rows.forEach((r) => (r.error = null));
     const e = this.els;
     const bar = e.saveProgress.firstElementChild;

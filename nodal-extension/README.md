@@ -169,7 +169,7 @@ Cabecera con el logo, **Nodal**, un punto con el color de la org (si tiene favic
 - Todos los campos del registro con **Etiqueta, API Name (clic para copiar), Tipo y Valor**.
 - **Filtro por Label, API Name, Valor o todo** (`/` enfoca el filtro), **Ocultar vacíos**, **Solo editables**, orden por columna.
 - Cada campo enlaza a su **definición en Setup** (FieldDefinition → Object Manager).
-- **Edición inline** vía REST (doble clic o el lápiz; **Guardar** / **Cancelar** en el pie) con errores de validación por campo.
+- **Edición inline** vía REST (doble clic o el lápiz; **Guardar** / **Cancelar** en el pie) con errores de validación por campo. En producción, guardar y clonar avisan y piden confirmación.
 - **Clone Record**: crea un registro nuevo con los campos creables con valor (sin Id, únicos, autonuméricos, calculados ni compuestos), previa confirmación, y abre el clon.
 - Lookups con el nombre del padre, **vista JSON**, enlaces a Fields, Record Types, Object Manager y Data Export. Soporta registros de la Tooling API.
 
@@ -189,9 +189,9 @@ Cabecera con el logo, **Nodal**, un punto con el color de la org (si tiene favic
 - **Query All**, **Tooling API**, `Ctrl/Cmd+Enter`, **Stop** (AbortController, o Esc) y barra de progreso con registros, lotes y tiempo.
 - **Autocompletado** de objetos, campos, relaciones padre e hijas, funciones y cláusulas (↑ ↓, Tab/Enter, Esc).
 - **Exportación**: Copy Excel (TSV), Copy CSV, Copy JSON, Download CSV (UTF-8 con BOM), Download JSON y Copy IDs. Con resultados grandes, **CSV en partes…** reparte las filas visibles en varios archivos (ver *Bulk Jobs*).
-- **Delete**: aparece cuando la consulta devuelve la columna `Id` del objeto principal y no es de agregación. Elimina los registros de las filas visibles (filtro actual, Ids deduplicados) tras una confirmación con el objeto, el número exacto y el aviso de la Papelera de reciclaje; desde 11 registros hay que escribir el nombre del objeto. Método: REST sObject Collections (lotes de 200, `allOrNone=false`) o Bulk API 2.0 (propuesto desde 2.000 registros, con un job por cada 250.000); Tooling API registro a registro. Progreso en vivo con **Detener** (REST termina el lote en curso; Bulk aborta el job). Al terminar, resumen con eliminados, errores (Id + mensaje de Salesforce, **Copiar errores** en TSV) y sin procesar; las filas eliminadas salen de la tabla, las fallidas quedan marcadas con "!" y **Volver a ejecutar la consulta** la refresca.
+- **Delete**: aparece cuando la consulta devuelve la columna `Id` del objeto principal y no es de agregación. Elimina los registros de las filas visibles (filtro actual, Ids deduplicados) tras una confirmación con el objeto, el número exacto y el aviso de la Papelera de reciclaje; desde 11 registros, y siempre en producción, hay que escribir el nombre del objeto. Método: REST sObject Collections (lotes de 200, `allOrNone=false`) o Bulk API 2.0 (propuesto desde 2.000 registros, con un job por cada 250.000); Tooling API registro a registro. Progreso en vivo con **Detener** (REST termina el lote en curso; Bulk aborta el job). Al terminar, resumen con eliminados, errores (Id + mensaje de Salesforce, **Copiar errores** en TSV) y sin procesar; las filas eliminadas salen de la tabla, las fallidas quedan marcadas con "!" y **Volver a ejecutar la consulta** la refresca.
 - **Historial** buscable sin duplicados seguidos y **Saved Queries** con tags (guardar, cargar, renombrar, eliminar).
-- **Tabla**: filtro "Mostrando X de Y", orden por columna, relaciones padre aplanadas, subconsultas en visor JSON, tiempo en ms y edición inline: `Enter` guarda en la fila y `Ctrl/Cmd+Enter` aplica el valor a todas las filas visibles; se guardan con sObject Collections.
+- **Tabla**: filtro "Mostrando X de Y", orden por columna, relaciones padre aplanadas, subconsultas en visor JSON, tiempo en ms y edición inline: `Enter` guarda en la fila y `Ctrl/Cmd+Enter` aplica el valor a todas las filas visibles; se guardan con sObject Collections (en producción, previa confirmación).
 - **Fechas cortas**: el botón de la barra de resultados muestra las fechas con hora como `DD/MM/YYYY HH:mm`, `YYYY-MM-DD HH:mm:ss` o solo la fecha, en hora local o UTC (menú contiguo u Options). Se aplica a la tabla, a Copy Excel / CSV / JSON, a las descargas y a los resultados que se bajan desde Jobs (salvo Fallidos y Sin procesar, que quedan en ISO para volver a importarlos). El valor original se conserva: aparece al pasar el cursor, decide el orden y al editar se envía siempre ISO 8601. El filtro busca en ambas formas. Desactivado, todo queda en el ISO original.
 - **Aviso al terminar**: tarjeta en la esquina inferior derecha, sonido, notificación del sistema con la pestaña en segundo plano y título de la pestaña, todos con el mismo umbral (Options › Notificaciones). La campana abre los ajustes del sonido.
 
@@ -236,6 +236,7 @@ Monitor de los jobs de Bulk API 2.0 de la org (`/jobs/query` y `/jobs/ingest`), 
 - Editor con resaltado, `Tab` / `Shift+Tab` para indentar, `Ctrl+Enter` ejecuta y nivel de log Apex (Finest…Error). El código, el script abierto y el nivel se recuperan al volver (`nodal.apex.current`).
 - **Saved Scripts**: **Guardar** (`Ctrl/Cmd+S`) actualiza en 1 clic el script abierto (la cabecera indica *● Modificado* si el código cambió) o pide nombre (obligatorio) y etiqueta corta (opcional); **Guardar como…** (`Ctrl/Cmd+Shift+S`) crea una copia.
 - **Panel lateral Scripts** (`Ctrl/Cmd+O`): pestañas **Guardados** y **Recientes**, búsqueda instantánea por nombre, etiqueta o código, y por script **Cargar**, **Renombrar**, **Duplicar** y **Eliminar** (el segundo clic confirma). Recientes guarda las últimas 20 ejecuciones sin duplicados, cargables o guardables como script.
+- **En producción pide confirmación** antes de cada ejecución (también si no se pudo comprobar el tipo de org).
 - Se ejecuta por la API SOAP con *DebuggingHeader*: el **log vuelve en la misma respuesta, sin Trace Flag**. Si la org tiene SOAP deshabilitado se usa Tooling REST y, si hay Trace Flag, el último ApexLog. Tras un corte de red **no** se repite la ejecución: el código podría haberse ejecutado ya.
 - **Compilación / ejecución** con insignias; los errores de compilación y las excepciones llevan el cursor a la línea.
 - **Salida USER_DEBUG** por defecto, con filtros de un clic (Todo · USER_DEBUG · EXCEPTION · FATAL_ERROR · Errores · SOQL · DML), búsqueda resaltada, copiar y descargar.
@@ -282,7 +283,7 @@ El token nunca llega al content script: el panel pide al service worker sólo op
 |---|---|
 | Transporte | `request`, `send` (sin excepción, para la REST Console), `url` |
 | Consultas | `query` (paginación automática), `queryPage`, `queryMore`, `queryPath` |
-| Describe | `describeGlobal` (caché de sesión, 30 min), `describe`, `sobjectForId`, `clearDescribeCache` |
+| Describe | `describeGlobal` (caché de sesión por usuario, 30 min), `describe`, `sobjectForId`, `clearDescribeCache` |
 | Registros | `getRecord`, `createRecord`, `updateRecord`, `deleteRecord` |
 | Colecciones | `collectionBatch`, `collection` (lotes de 200; admiten cabeceras `Sforce-*`) |
 | Bulk API 2.0 (jobs de la org) | `bulkJobs` (listado de query o ingest, todas las páginas), `bulkQueryJob`, `bulkJob` |
