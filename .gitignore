@@ -4,7 +4,7 @@ dist/
 *.xpi
 *.crx
 
-# Vídeos, audio y PDF: demasiado grandes para el repositorio
+# Vídeos y audio: demasiado grandes para el repositorio
 docs/entregables/
 
 # Claves y secretos: nunca deben subirse

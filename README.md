@@ -55,7 +55,7 @@ Clona el repositorio y sigue los mismos pasos con la carpeta `nodal-extension`. 
 
 ## Manual de usuario
 
-El [manual](docs/manual/MANUAL.md) explica cada módulo paso a paso, con capturas, atajos y errores comunes.
+El [manual](docs/manual/MANUAL.md) explica cada módulo paso a paso, con capturas, atajos y errores comunes. También puedes [descargarlo en PDF](docs/manual/Nodal-v1.6.1-Manual.pdf).
 
 ## Generar el build
 

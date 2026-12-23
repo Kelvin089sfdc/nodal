@@ -2,6 +2,8 @@
 
 Guía para admins y developers de Salesforce · Versión 1.6.1
 
+[Descargar en PDF](Nodal-v1.6.1-Manual.pdf)
+
 ## Contenido
 
 1. [Introducción y primeros pasos](#1-introducción-y-primeros-pasos)
