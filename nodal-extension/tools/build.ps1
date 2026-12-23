@@ -5,6 +5,7 @@
 # Salida en ..\dist (junto a nodal-extension):
 #   chromium\ y firefox\                      carpetas para cargar sin empaquetar
 #   nodal-<version>-chromium.zip / -firefox.zip   paquetes para las tiendas
+# Los .zip de otras versiones que haya en esa carpeta se borran: quedan en GitHub Releases.
 #
 # manifest.json es la unica fuente: el manifiesto de Firefox se obtiene de el aqui, porque
 # Chrome anterior a 121 rechaza "background.scripts" y Firefox no admite "service_worker".
@@ -77,6 +78,13 @@ function Write-Package($dir, $zipPath) {
   } finally { $zip.Dispose() }
 }
 
+# Borra los paquetes de otras versiones. Solo toca archivos con el nombre exacto que genera este script.
+function Remove-OldPackages($target, $version) {
+  Get-ChildItem -LiteralPath $OutDir -File |
+    Where-Object { $_.Name -match "^nodal-(\d+(?:\.\d+){1,3})-$target\.zip$" -and $Matches[1] -ne $version } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force; "eliminado $($_.Name)" }
+}
+
 $version = (Read-Manifest).version
 foreach ($target in 'chromium', 'firefox') {
   $out = Join-Path $OutDir $target
@@ -101,6 +109,8 @@ foreach ($target in 'chromium', 'firefox') {
   [void](New-Item -ItemType Directory -Force -Path $out)
   Sync-Folder $dir $out
 
+  # Se limpia cuando el paquete nuevo ya esta comprobado: un build fallido no deja dist sin paquetes.
+  Remove-OldPackages $target $version
   $zipPath = Join-Path $OutDir "nodal-$version-$target.zip"
   Write-Package $dir $zipPath
   } finally { Remove-Item -LiteralPath $dir -Recurse -Force }

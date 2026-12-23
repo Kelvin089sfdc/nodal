@@ -19,7 +19,7 @@ export class JobProgress {
     this.step = h("b", { class: "job-step", "aria-live": "polite" });
     this.facts = h("span", { class: "job-facts" });
     this.note = h("span", { class: "job-note" });
-    this.cancel = h("button", { class: "btn btn-sm btn-danger-outline", type: "button", "data-icon": "x" }, "\u00a0Cancelar");
+    this.cancel = h("button", { class: "btn btn-sm btn-destructive-text", type: "button", "data-icon": "x" }, "\u00a0Cancelar");
     this.cancel.addEventListener("click", () => this.onCancel?.());
     root.replaceChildren(h("div", { class: "job-row" }, this.step, this.facts, this.note, h("span", { class: "spacer" }), this.cancel), this.bar);
     globalThis.NodalIcons?.hydrate(root);

@@ -201,7 +201,7 @@ function updateMethodUi() {
   const m = methodEl.value;
   bodyWrap.hidden = !BODY_METHODS.has(m);
   methodEl.className = `rc-method m-${m.toLowerCase()}`;
-  sendBtn.className = `btn ${m === "DELETE" ? "btn-danger" : "btn-primary"}`;
+  sendBtn.className = `btn ${m === "DELETE" ? "btn-destructive" : "btn-primary"}`;
 }
 
 // ======================= Validación del body =======================

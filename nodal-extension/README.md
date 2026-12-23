@@ -14,7 +14,7 @@ nodal-extension/
 │   ├── nodal-icon.svg          Logo maestro (48 / 128 px y barra superior)
 │   └── icon16/32/48/128.png    Exportados de los SVG (fondo transparente)
 ├── tools/
-│   ├── build.ps1               Genera los paquetes de Chromium y de Firefox en ..\dist
+│   ├── build.ps1               Genera los paquetes de Chromium y de Firefox en ..\dist y borra los .zip de otras versiones
 │   ├── verify.ps1              Verificación rápida del código, el manifiesto, los íconos y los paquetes
 │   └── nodal-icon-small.svg    Versión simplificada (fuente de icon16/icon32, que son los favicons de las páginas)
 ├── content/
@@ -36,7 +36,12 @@ nodal-extension/
 │   ├── split-export.js         En el worker: CSV repartido en archivos por filas o por tamaño
 │   ├── split-download.js       Descarga de un query job por lotes, elección de la división y lista de archivos
 │   ├── job-store.js            Jobs lanzados desde Nodal, avisos ya dados y división preferida
-│   ├── finish-alert.js         Sonido y título de la pestaña al terminar un proceso largo
+│   ├── finish-alert.js         Aviso coordinado al terminar una consulta o un job
+│   ├── sound.js                Tonos con Web Audio y audio propio
+│   ├── sound-panel.js          Ajustes del sonido (Options y campana)
+│   ├── date-format.js          Formato corto de fechas (página y worker)
+│   ├── date-prefs.js           Preferencia y ajustes de las fechas
+│   ├── popover.js              Panel flotante anclado a un botón
 │   ├── block-store.js          Filas por bloques en IndexedDB y archivos escritos por partes
 │   ├── delimited.js            Lectura y escritura incremental de CSV / TSV
 │   ├── dataset.js              Comunicación de la página con el worker y caché de las filas visibles
@@ -46,7 +51,7 @@ nodal-extension/
 │   ├── settings.js             nodal.settings y nodal.orgs (pestaña, barra, API Version, color por org)
 │   ├── icons.js                Íconos SVG (set Lucide, trazo uniforme)
 │   ├── theme-mode.js           Aplica el modo claro / oscuro en las páginas antes de pintar
-│   ├── notify.js               Servicio único de notificaciones: toasts y escritorio
+│   ├── notify.js               Servicio único de notificaciones: toasts, tarjeta y escritorio
 │   ├── apex-store.js           Saved Scripts, recientes y editor en curso de Anonymous Apex
 │   ├── json-view.js            Visor JSON colapsable
 │   ├── apex-log.js             Resaltado Apex y análisis de Debug Logs (filtros, límites)
@@ -56,7 +61,7 @@ nodal-extension/
 │   ├── salesforce-api.js       Núcleo REST / Tooling / Composite / Bulk / SOAP
 │   ├── ui.js                   DOM, CSV/TSV, portapapeles, barra superior (reexporta toast)
 │   ├── select-menu.js          Menú desplegable estilizado sobre un <select> nativo (Copy IDs)
-│   └── theme.css               Sistema de diseño v3: clásico y universal, tokens claro / oscuro
+│   └── theme.css               Sistema de diseño v4: estilo SLDS / LWC, tokens claro / oscuro
 └── pages/
     ├── show-all.html/.js
     ├── query-editor.html/.js   Data Export
@@ -105,25 +110,27 @@ powershell -ExecutionPolicy Bypass -File nodal-extension\tools\verify.ps1
 
 ## Paleta y apariencia
 
-Estilo clásico y funcional: superficies planas, bordes de 1 px, fuentes del sistema, un único acento azul y estados semánticos. Todos los colores son tokens CSS de `lib/theme.css`; el modo oscuro solo redefine los tokens.
+Apariencia de Salesforce Lightning (SLDS / Lightning Web Components) hecha solo con CSS propio: no se carga SLDS, LWC ni ningún recurso externo. Todos los colores y medidas son tokens de `lib/theme.css`, que usan por igual las páginas y el panel; el modo oscuro solo redefine los tokens.
 
 Reglas de estilo, para que se vea igual en Chromium y Firefox:
 
 - No se usa `backdrop-filter`, `:has()`, `color-mix()`, `:is()`, nesting, degradados ni transiciones. La única animación es el indicador de carga, y se detiene si el sistema pide menos movimiento.
-- Una sola sombra (`--shadow`), reservada a lo que flota sobre la página: menús, diálogos, avisos y el panel.
-- El foco es siempre un contorno de 2 px (`--focus`).
+- **Tarjetas** con borde de 1 px, radio de 0.25rem y `--shadow-card`. `--shadow` se reserva a lo que flota: menús, diálogos, avisos y el panel.
+- **Botones, campos y listas** miden 32 px (`--control`). Variantes: neutral (`btn`), brand (`btn-primary`), success, destructive (`btn-destructive` en confirmaciones, `btn-destructive-text` en barras) y sólo ícono (`btn-icon`).
+- **Tablas** como `lightning-datatable`: solo divisores horizontales, sin cebra; el divisor de columna aparece con el cursor sobre la cabecera.
+- El foco es un contorno de 2 px (`--focus`) y, en los campos, el borde de marca con `--focus-ring`.
 - El panel vive en un Shadow DOM cerrado y bloquea lo que podría heredar de Salesforce. Las etiquetas de *Show API Names* llevan prefijo `nodal-` y un reset local.
 
 | Token | Claro | Oscuro | Uso |
 |---|---|---|---|
-| `--primary` | `#2563EB` | `#6EA8FE` | Enlaces, pestaña activa, foco, íconos activos |
-| `--primary-solid` | `#2563EB` | `#2563EB` | Fondo de botones primarios (texto blanco, contraste ≥ 4.5:1) |
-| `--success` / `--success-text` | `#0D9488` / `#0F766E` | `#14B8A6` / `#5EEAD4` | Interruptores, estados correctos, Show API Names activo |
-| `--error` | `#C81E1E` | `#F87171` | Errores, Producción |
-| `--bg` / `--surface` | `#F7F8FA` / `#FFFFFF` | `#0E1014` / `#16181D` | Fondo y tarjetas |
-| `--border` / `--border-strong` | `#D5D8DE` / `#8B929E` | `#343841` / `#6B717E` | Separadores / contorno de campos y botones |
-| `--text` / `--muted` | `#111827` / `#4B5563` | `#E7E9EE` / `#A3A9B5` | Texto principal y secundario |
-
+| `--primary` / `--primary-dark` | `#0176D3` / `#014486` | `#78B0FD` / `#AACBFF` | Enlaces, texto de botones, pestaña activa / al pasar el cursor |
+| `--primary-solid` | `#0176D3` | `#0176D3` | Fondo de botones brand e interruptores |
+| `--success` / `--success-solid` | `#45C65A` / `#2E844A` | `#45C65A` / `#2E844A` | Estados correctos |
+| `--error` / `--error-solid` | `#BA0517` / `#BA0517` | `#FE8F7D` / `#BA0517` | Errores, Producción, acciones destructivas |
+| `--bg` / `--surface` | `#F3F3F3` / `#FFFFFF` | `#121212` / `#1E1E1E` | Fondo y tarjetas |
+| `--row-hover` / `--draft` | `#F3F3F3` / `#FBF9CF` | `#292929` / `#3D3A12` | Fila bajo el cursor / celda con un cambio sin guardar |
+| `--border` / `--border-soft` / `--border-strong` | `#DDDBDA` / `#E5E5E5` / `#C9C9C9` | `#3E3E3C` / `#333333` / `#5C5C5C` | Tarjetas / divisores / campos y botones |
+| `--text` / `--text-2` / `--muted` | `#181818` / `#444444` / `#706E6B` | `#F3F3F3` / `#D0D0D0` / `#AEAEAE` | Texto principal, etiquetas y secundario |
 **Modo claro / oscuro**: Options › Panel › **Apariencia** (`Automático`, `Claro`, `Oscuro`; se guarda en `nodal.settings.theme`). En automático sigue `prefers-color-scheme`. Las páginas aplican la preferencia antes del primer pintado con `lib/theme-mode.js` y el panel la aplica en el host de su Shadow DOM.
 
 **Íconos**: set [Lucide](https://lucide.dev) (licencia ISC) en `lib/icons.js`, trazo 1.75 redondeado, `currentColor`. Los nombres de las claves no cambian (`data-icon="…"`, `NodalIcons.svg("…")`).
@@ -162,7 +169,7 @@ Cabecera con el logo, **Nodal**, un punto con el color de la org (si tiene favic
 - Todos los campos del registro con **Etiqueta, API Name (clic para copiar), Tipo y Valor**.
 - **Filtro por Label, API Name, Valor o todo** (`/` enfoca el filtro), **Ocultar vacíos**, **Solo editables**, orden por columna.
 - Cada campo enlaza a su **definición en Setup** (FieldDefinition → Object Manager).
-- **Edición inline** vía REST (doble clic o ✎) con errores de validación por campo.
+- **Edición inline** vía REST (doble clic o el lápiz; **Guardar** / **Cancelar** en el pie) con errores de validación por campo.
 - **Clone Record**: crea un registro nuevo con los campos creables con valor (sin Id, únicos, autonuméricos, calculados ni compuestos), previa confirmación, y abre el clon.
 - Lookups con el nombre del padre, **vista JSON**, enlaces a Fields, Record Types, Object Manager y Data Export. Soporta registros de la Tooling API.
 
@@ -170,9 +177,11 @@ Cabecera con el logo, **Nodal**, un punto con el color de la org (si tiene favic
 
 - **Vista única**: una sola consulta en curso, guardada sola en `chrome.storage.local` (`nodal.qe.current`) y recuperada al volver a abrir Data Export. Para alternar entre consultas se usan el **Historial** y las **Saved Queries**.
 - **Precarga inteligente**: al abrir desde un registro (`WHERE Id = …`), una List View (la SOQL real de la vista) o un objeto (Id, campo nombre y campos habituales), una barra ofrece **Cargar SOQL** (Ctrl+Z recupera la consulta anterior). Con el editor vacío, o desde *Export SOQL* del panel, se carga directamente.
-- **Cabecera de resultados fija** (`position: sticky; top: 0`): Copy IDs, Copy Excel / CSV / JSON, descargas, filtro, contador de filas, tiempo de ejecución y los cambios pendientes de guardar quedan siempre a la vista encima de la tabla, que se desplaza por dentro con la fila de columnas fija.
+- **Cabecera de resultados fija** (`position: sticky; top: 0`): Copy IDs, Copy Excel / CSV / JSON, descargas, filtro, contador de filas y tiempo de ejecución quedan siempre a la vista encima de la tabla, que se desplaza por dentro con la fila de columnas fija.
+- **Columnas**: clic en la cabecera para ordenar; se arrastra su borde derecho para cambiar el ancho.
+- **Cambios pendientes**: las celdas modificadas quedan en color crema y un pie con **Guardar** / **Cancelar** aparece sólo mientras haya cambios. Los atajos y la ayuda de edición están en el botón **?**.
 - **Sin selección por fila**: todas las acciones trabajan sobre las filas visibles con el filtro actual. La tabla es virtual: sólo dibuja las filas que se ven, con cualquier número de registros.
-- **Bulk API 2.0** (interruptor junto a Query All y Tooling API): crea un job de consulta, muestra su estado y descarga los resultados por lotes con `Sforce-Locator`. No admite `GROUP BY`, `COUNT()` y otros agregados, `OFFSET`, `TYPEOF` ni subconsultas de hijos: se avisa antes de crear el job. Cancelar aborta el job en Salesforce; si ya se estaban descargando los resultados, se conservan los recibidos.
+- **Bulk API 2.0** (interruptor junto a Query All y Tooling API): crea un job de consulta, muestra su estado y descarga los resultados por lotes con `Sforce-Locator`. No admite `GROUP BY`, `COUNT()` y otros agregados, `OFFSET`, `TYPEOF` ni subconsultas de hijos: se avisa antes de crear el job. Tampoco admite direcciones (`BillingAddress`), geolocalizaciones ni `FIELDS()`: en ese caso un botón los cambia por sus campos (`BillingStreet`, `BillingCity`…) y ejecuta la consulta. Cancelar aborta el job en Salesforce; si ya se estaban descargando los resultados, se conservan los recibidos.
 - **Enviar a Jobs**: crea el mismo job (respeta **Query All**) sin esperar por él. El editor queda libre y se puede cerrar la pestaña: el seguimiento y la descarga están en **Jobs**. También quedan registradas ahí las consultas ejecutadas con el interruptor Bulk API 2.0.
 - **Resultados grandes** (Bulk, o REST desde 50.000 filas): viven en un Web Worker con IndexedDB y son de sólo lectura. El filtro, el orden, el CSV y el JSON se calculan en el worker. Límites: 100.000 filas al copiar al portapapeles (la descarga no tiene límite) y 3 millones al ordenar por una columna de texto.
 - **Copy IDs**: 1 clic copia los IDs únicos (sin vacíos ni null, deduplicados a 18) de las filas visibles con el filtro activo. Formatos: `'a', 'b'` (predeterminado), `('a', 'b')`, uno por línea o CSV sin comillas; selector de columna cuando hay varias (Id, OwnerId…). Toast "✓ 42 IDs únicos copiados".
@@ -183,7 +192,8 @@ Cabecera con el logo, **Nodal**, un punto con el color de la org (si tiene favic
 - **Delete**: aparece cuando la consulta devuelve la columna `Id` del objeto principal y no es de agregación. Elimina los registros de las filas visibles (filtro actual, Ids deduplicados) tras una confirmación con el objeto, el número exacto y el aviso de la Papelera de reciclaje; desde 11 registros hay que escribir el nombre del objeto. Método: REST sObject Collections (lotes de 200, `allOrNone=false`) o Bulk API 2.0 (propuesto desde 2.000 registros, con un job por cada 250.000); Tooling API registro a registro. Progreso en vivo con **Detener** (REST termina el lote en curso; Bulk aborta el job). Al terminar, resumen con eliminados, errores (Id + mensaje de Salesforce, **Copiar errores** en TSV) y sin procesar; las filas eliminadas salen de la tabla, las fallidas quedan marcadas con "!" y **Volver a ejecutar la consulta** la refresca.
 - **Historial** buscable sin duplicados seguidos y **Saved Queries** con tags (guardar, cargar, renombrar, eliminar).
 - **Tabla**: filtro "Mostrando X de Y", orden por columna, relaciones padre aplanadas, subconsultas en visor JSON, tiempo en ms y edición inline: `Enter` guarda en la fila y `Ctrl/Cmd+Enter` aplica el valor a todas las filas visibles; se guardan con sObject Collections.
-- **Aviso al terminar**: tono y título de la pestaña en consultas largas; notificación de escritorio según Options › Notificaciones.
+- **Fechas cortas**: el botón de la barra de resultados muestra las fechas con hora como `DD/MM/YYYY HH:mm`, `YYYY-MM-DD HH:mm:ss` o solo la fecha, en hora local o UTC (menú contiguo u Options). Se aplica a la tabla, a Copy Excel / CSV / JSON, a las descargas y a los resultados que se bajan desde Jobs (salvo Fallidos y Sin procesar, que quedan en ISO para volver a importarlos). El valor original se conserva: aparece al pasar el cursor, decide el orden y al editar se envía siempre ISO 8601. El filtro busca en ambas formas. Desactivado, todo queda en el ISO original.
+- **Aviso al terminar**: tarjeta en la esquina inferior derecha, sonido, notificación del sistema con la pestaña en segundo plano y título de la pestaña, todos con el mismo umbral (Options › Notificaciones). La campana abre los ajustes del sonido.
 
 ## Data Import
 
@@ -207,7 +217,7 @@ Cuatro tarjetas: **Configure Import**, **Field Mapping**, barra de acciones y ta
 Monitor de los jobs de Bulk API 2.0 de la org (`/jobs/query` y `/jobs/ingest`), también los creados con otras herramientas que el usuario pueda ver.
 
 - **Lista** del más reciente al más antiguo: Job ID, tipo, objeto, operación, estado, registros procesados y fallidos, inicio, fin y tiempo total. Filtros por tipo, estado (**InProgress** incluye los que están abiertos o en cola), texto y **Desde Nodal**. Salesforce no incluye los contadores en el listado, así que se pide el detalle de los jobs que se muestran (de 50 en 50).
-- **Seguimiento automático** mientras haya jobs en curso: cada 3 s si avanzan y hasta cada 30 s si no cambian o la pestaña está oculta. Los jobs abiertos hace más de una hora sin cerrar no se siguen. Al completarse o fallar: notificación de escritorio (según Options), sonido y título de la pestaña, una sola vez aunque haya varias pestañas de Nodal. Para avisar tiene que quedar abierta Jobs o la pestaña de Export que lo lanzó; si no, se indica al volver a Jobs.
+- **Seguimiento automático** mientras haya jobs en curso: cada 3 s si avanzan y hasta cada 30 s si no cambian o la pestaña está oculta. Los jobs abiertos hace más de una hora sin cerrar no se siguen. Al completarse o fallar: los mismos avisos que en Data Export, una sola vez aunque haya varias pestañas de Nodal. Para avisar tiene que quedar abierta Jobs o la pestaña de Export que lo lanzó; si no, se indica al volver a Jobs.
 - **Detalle** con el error de Salesforce, los tiempos de proceso y la consulta (si se lanzó desde Nodal). **Abortar** pide confirmación.
 - **Descargas**: `successfulResults`, `failedResults` y `unprocessedRecords` de los jobs de ingesta, y los resultados de los query jobs completados. Salesforce los conserva 7 días.
 - **División automática** de los query jobs: cada 100.000, 250.000, 500.000 o 1.000.000 de filas, en partes de 25, 50 o 100 MB, o un único archivo. Cada parte repite los encabezados, ningún registro se corta entre dos archivos y el BOM de UTF-8 es opcional. Nombres: `Account_20261222_part01.csv` (sin `_partNN` si sólo hay un archivo).
@@ -292,11 +302,14 @@ La versión de API de cada conexión sale de `lib/settings.js` (`apiVersionFor`)
 
 - Pestaña predeterminada del panel, botones visibles de la barra (REST, Schema y Jobs desactivados por defecto) y API Version predeterminada.
 - Tabla de orgs (se registran al abrir el panel en cada una): color y etiqueta del favicon, API Version propia, olvidar la org.
+- **Fechas en Data Export**: formato y zona horaria (ISO original por defecto).
+- **Sonido de las notificaciones** (también en la campana de Data Export y Jobs): activar o silenciar, volumen y tono: Chime suave, Campana cristalina, Doble pulso, Pop minimalista, Acorde sutil, Gota limpia o Notificación clásica, generados con Web Audio. Los errores usan el mismo tono en su versión de error u otro distinto. Admite un audio propio MP3, WAV u OGG de hasta 500 KB, del que suenan los primeros 10 s. **Probar** reproduce el sonido y enseña la tarjeta.
 - **Notificaciones**:
-  - *Escritorio* (`chrome.notifications`): interruptor general; eventos por separado (consultas de Data Export y query jobs, procesos de Data Import e ingest jobs, ejecuciones de Anonymous Apex, errores críticos y fallos de API); *Solo si la pestaña no está activa*; duración mínima (0, 3, 5, 10 o 30 s; los errores no esperan al umbral) y modo silencioso.
+  - *Al terminar una consulta o un job*: tarjeta en la esquina y duración mínima (0, 3, 5, 10 o 30 s; con 0 se avisa también en las consultas rápidas y los errores no esperan).
+  - *Escritorio* (`chrome.notifications`): interruptor general; eventos por separado (consultas de Data Export y query jobs, procesos de Data Import e ingest jobs, ejecuciones de Anonymous Apex, errores críticos y fallos de API); *Solo si la pestaña no está activa* y modo silencioso. Si suena el tono de Nodal, la notificación va sin el sonido del sistema (en Firefox lo decide el sistema operativo).
   - *Toasts*: posición (superior/inferior, izquierda/derecha), duración (2 s, 3,5 s, 5 s, 8 s) y *Ocultar avisos rutinarios* (los errores se muestran siempre).
   - Botones **Probar toast** y **Probar notificación de escritorio** (en Chromium comprueba también si el navegador las tiene bloqueadas).
-- **Exportar / importar JSON** con la configuración, las notificaciones, las orgs, las Saved Queries, los Saved Scripts de Anonymous Apex y, opcionalmente, la consulta en curso de Data Export (las copias de la 1.1.0 con pestañas se importan tomando la activa). Al importar, las Saved Queries y los Saved Scripts de igual nombre se actualizan.
+- **Exportar / importar JSON** con la configuración, las fechas, las notificaciones (sin el audio propio), las orgs, las Saved Queries, los Saved Scripts de Anonymous Apex y, opcionalmente, la consulta en curso de Data Export (las copias de la 1.1.0 con pestañas se importan tomando la activa). Al importar, las Saved Queries y los Saved Scripts de igual nombre se actualizan.
 - **Restaurar copia automática**: Nodal copia tus datos antes de cada cambio de formato; el botón aparece cuando hay una copia.
 
 ## Almacenamiento
@@ -308,12 +321,14 @@ La versión de API de cada conexión sale de `lib/settings.js` (`apiVersionFor`)
 | `nodal.trigger.top` | Posición vertical del disparador (0–1) |
 | `nodal.qe.current` · `nodal.qe.idCopy` | Consulta en curso de Data Export · formato de Copy IDs |
 | `nodal.jobs.recent` · `nodal.jobs.notified` · `nodal.jobs.split` | Jobs lanzados desde Nodal (Id, org, objeto y SOQL; 8 días, máximo 100) · Ids de jobs ya avisados · última división elegida |
-| `nodal.notifications` | Preferencias de notificaciones de escritorio y toasts |
+| `nodal.notifications` | Preferencias de notificaciones de escritorio, tarjeta y toasts |
+| `nodal.dates` | Formato de las fechas: `{ short, format, zone }` |
+| `nodal.sound` · `nodal.sound.file` | Sonido al terminar: `{ enabled, tone, errorTone, volume }` (hasta la 1.4.0 era `true` o `false` y se sigue leyendo) · audio propio en base64 |
 | `nodal.apex.scripts` · `nodal.apex.current` | Saved Scripts de Anonymous Apex · código, script abierto y nivel de log en curso |
 | `nodal.backup` · `nodal.schema` · `<clave>.recovered` | Copia automática · versión del formato · valor con formato inesperado, apartado sin borrarlo |
 | `nodal.qe.saved` · `nodal.qe.history` | Saved Queries · historial de Data Export |
 | `nodal.apex.history` · `nodal.rest.history` | Últimas ejecuciones de Anonymous Apex · últimas peticiones de REST Console (sin body) |
-| `nodal.import.copyOptions` · `nodal.sound` | Opciones de copia de Data Import · sonido al terminar |
+| `nodal.import.copyOptions` | Opciones de copia de Data Import |
 
 El editor de Data Export y el de Anonymous Apex guardan además su borrador por pestaña (`nodal.qe.tab` y `nodal.apex.tab` en `sessionStorage`), para que dos pestañas abiertas no se pisen.
 

@@ -7,9 +7,11 @@
 // memoria y se pueden editar; los resultados mayores y los de Bulk API 2.0 viven en un
 // worker (query-large.js) y son de sólo lectura.
 import { isFatalApiError, isRecordId, toId18 } from "../lib/salesforce-api.js";
-import { h, toast, setBadge, showError, hideError, copyText, download, toDelimited, timestamp } from "../lib/ui.js";
+import { h, toast, setBadge, showError, hideError, copyText, download, sortIndicator, toDelimited, timestamp } from "../lib/ui.js";
 import { renderJson } from "../lib/json-view.js";
 import { VirtualTable } from "../lib/virtual-table.js";
+import { dateFormatter, formatDates, isoTime, normalizeDates } from "../lib/date-format.js";
+import { getDates, onDatesChange } from "../lib/date-prefs.js";
 import { openDeleteDialog } from "./query-delete.js";
 import { LargeResults, LARGE_FROM } from "./query-large.js";
 
@@ -67,11 +69,28 @@ function flatten(rec, relations, prefix = "", out = {}) {
   return out;
 }
 
-function exportValue(v) {
+/** Texto de un valor. fmt: formato corto de las fechas (ver lib/date-format.js), o null. */
+function exportValue(v, fmt = null) {
   if (v == null) return "";
-  if (isSubquery(v)) return JSON.stringify(stripAttributes(v.records));
-  if (typeof v === "object") return JSON.stringify(v);
+  if (typeof v === "string") return fmt ? fmt(v) : v;
+  if (isSubquery(v)) return JSON.stringify(formatDates(stripAttributes(v.records), fmt));
+  if (typeof v === "object") return JSON.stringify(formatDates(v, fmt));
   return String(v);
+}
+
+/** Por qué no se puede guardar lo escrito en una celda ("" si es válido). */
+function inputProblem(input, f) {
+  // El navegador entrega "" para un valor a medias: sin esta comprobación se guardaría como vacío.
+  if (input.validity?.badInput) return NUMBER_TYPES.has(f.type) ? "El número no es válido" : "La fecha está incompleta o no es válida";
+  if (f.type === "reference" && input.value.trim() && !isRecordId(input.value.trim())) return "Introduce un Id de 15 o 18 caracteres";
+  return "";
+}
+
+/** Quita de la fila el valor por corregir de una columna. */
+function dropDraft(r, col) {
+  if (!r.drafts || !(col in r.drafts)) return;
+  delete r.drafts[col];
+  if (!Object.keys(r.drafts).length) r.drafts = null;
 }
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -82,6 +101,12 @@ const sameInstant = (a, b) => Math.floor(parseSfDate(a) / 1000) === Math.floor(p
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+/** Valor con el que se ordena: las fechas con hora, por su instante y no por su texto. */
+const sortValue = (v) => {
+  const time = isoTime(v);
+  return Number.isNaN(time) ? v : time;
+};
 
 function compare(a, b) {
   const an = a == null || a === "";
@@ -121,7 +146,7 @@ export class ResultsTable {
     this.idColumn = null;        // columna elegida para Copy IDs (null = automática)
     this._viewDirty = true;      // hay que recalcular filtro/orden
     this._headKey = "";          // columnas con las que se pintó la cabecera
-    this._editing = null;        // celda en edición: { tr, finish }
+    this._editing = null;        // celda en edición: { input, finish }
     this._editCols = new Set();
     this._idColSet = new Set();
     this._resetColumns("");
@@ -131,12 +156,16 @@ export class ResultsTable {
       peek: (i) => (this.large ? this.large.pages.peek(i) : this.view[i]),
       ensure: (from, to, n) => this.large?.pages.ensure(from, to, n),
       renderRow: (r, i) => this._rowEl(r, i),
-      // Si la fila que se está editando sale de la vista, se guarda lo escrito.
-      onRemove: (tr) => this._editing?.tr === tr && this._editing.finish(true),
+      // Si la fila que se está editando sale de la vista, se guarda lo escrito (o queda por corregir).
+      onRemove: (tr) => tr.contains(this._editing?.input) && this._editing.finish(true),
     });
+    this.dates = normalizeDates(null); // formato de las fechas (Options › Data Export)
+    this._fmt = null;
     this._bind();
     this._bindGrid();
     this._loadIdPrefs();
+    getDates().then((p) => this._setDates(p));
+    onDatesChange((p) => this._setDates(p));
     this.render();
   }
 
@@ -147,6 +176,16 @@ export class ResultsTable {
     } catch {
       /* sin storage: formato predeterminado */
     }
+  }
+
+  /** Cambió el formato de las fechas: sólo afecta a lo que se muestra y se exporta. */
+  _setDates(prefs) {
+    this.dates = prefs;
+    this._fmt = dateFormatter(prefs);
+    this._viewDirty = true;
+    for (const r of this.rows) r.text = null; // el filtro también busca en la fecha corta
+    if (this.large && this.els.filter.value.trim()) this._changeView();
+    this.render();
   }
 
   get count() {
@@ -163,7 +202,7 @@ export class ResultsTable {
   }
 
   hasEdits() {
-    return this.rows.some((r) => r.edits);
+    return this.rows.some((r) => r.edits || r.drafts);
   }
 
   // ======================= Ciclo de vida =======================
@@ -359,8 +398,10 @@ export class ResultsTable {
     e.discard.addEventListener("click", () => {
       for (const r of this.rows) {
         r.edits = null;
+        r.drafts = null;
         r.error = null;
       }
+      this._editing = null;
       this.render();
     });
     e.dialogClose.addEventListener("click", () => e.dialog.close());
@@ -379,7 +420,8 @@ export class ResultsTable {
       if (th) return this._toggleSort(th.dataset.col);
       const act = ev.target.closest("[data-act]");
       if (!act || !grid.contains(act)) return;
-      if (act.dataset.act === "copy") {
+      if (act.dataset.act === "edit") this._editCell(act.closest("td"));
+      else if (act.dataset.act === "copy") {
         ev.preventDefault();
         const id = act.closest(".id-wrap")?.dataset.id;
         if (!id) return;
@@ -394,13 +436,22 @@ export class ResultsTable {
         else this._openJson(cell.col, v);
       }
     });
-    grid.addEventListener("dblclick", (ev) => {
-      const td = ev.target.closest("td.editable");
-      const cell = td && this._cellAt(td);
-      if (!cell) return;
-      const f = this._fieldFor(cell.col);
-      if (f) this._startEdit(td, cell.row, cell.col, f);
+    grid.addEventListener("dblclick", (ev) => this._editCell(ev.target.closest("td.editable")));
+    // Un único lápiz para toda la tabla: se coloca en la celda editable que está bajo el cursor.
+    const pencil = h("button", { class: "cell-edit", type: "button", tabindex: "-1", title: "Editar", "aria-label": "Editar la celda", "data-act": "edit" });
+    pencil.innerHTML = Icons.svg("edit"); // marcado propio (lib/icons.js)
+    grid.addEventListener("mouseover", (ev) => {
+      const td = ev.target.closest("td.editable:not(.editing)");
+      if (!td) pencil.remove();
+      else if (pencil.parentElement !== td) td.append(pencil);
     });
+    grid.addEventListener("mouseleave", () => pencil.remove());
+  }
+
+  _editCell(td) {
+    const cell = td && this._cellAt(td);
+    const f = cell && this._fieldFor(cell.col);
+    if (f) this._startEdit(td, cell.row, cell.col, f);
   }
 
   /** Fila y columna de una celda del cuerpo (la 1.ª columna es el número de fila). */
@@ -440,7 +491,12 @@ export class ResultsTable {
 
   // ======================= Datos visibles =======================
   _rowText(r) {
-    if (r.text == null) r.text = Object.values(r.flat).map(exportValue).join("\u0001").toLowerCase();
+    if (r.text == null) {
+      const values = Object.values(r.flat);
+      const texts = values.map((v) => exportValue(v));
+      if (this._fmt) texts.push(...values.filter((v) => typeof v === "string" && !Number.isNaN(isoTime(v))).map(this._fmt));
+      r.text = texts.join("\u0001").toLowerCase();
+    }
     return r.text;
   }
 
@@ -454,7 +510,7 @@ export class ResultsTable {
     const { col, dir } = this.sort;
     if (col) {
       view = view
-        .map((r, i) => [r, i, this._value(r, col)])
+        .map((r, i) => [r, i, sortValue(this._value(r, col))])
         .sort((a, b) => {
           const c = compare(a[2], b[2]);
           // los nulos quedan al final en ambos sentidos
@@ -570,9 +626,9 @@ export class ResultsTable {
     done(removed);
   }
 
-  /** Columnas y cuáles se pueden editar: si no cambian, la cabecera y los anchos se conservan. */
+  /** Columnas, si se pueden editar y formato de fechas: si no cambian, la cabecera y los anchos se conservan. */
   _columnsKey() {
-    return JSON.stringify([this.columns, this._canEdit]);
+    return JSON.stringify([this.columns, this._canEdit, this.dates]);
   }
 
   render() {
@@ -609,11 +665,11 @@ export class ResultsTable {
       const f = this._editCols.has(c) ? this._fieldFor(c) : null;
       const sorted = this.sort.col === c;
       headRow.append(h("th", {
-        class: `sortable${f ? " editable-col" : ""}`,
+        class: "sortable",
         "data-col": c,
         title: f ? `${f.label} · ${f.type} · editable` : c,
         "aria-sort": sorted ? (this.sort.dir > 0 ? "ascending" : "descending") : null,
-      }, c, sorted ? h("span", { class: "sort-ind" }, this.sort.dir > 0 ? " ▲" : " ▼") : null));
+      }, c, sortIndicator(sorted ? this.sort.dir : 0)));
     }
     const key = this._columnsKey();
     if (key !== this._headKey) {
@@ -629,25 +685,18 @@ export class ResultsTable {
     this._renderSaveBar();
   }
 
-  /** Sugerencia de edición y resumen (filas · totalSize · tiempo). */
+  /** Ayuda de edición (tooltip) y resumen (filas · totalSize · tiempo). */
   _renderFooter() {
     const e = this.els;
-    const canEdit = this._editCols.size > 0;
-    const readOnly = !!this.large && this.state !== "running";
-    e.editHint.hidden = !canEdit && !readOnly;
-    e.editHint.classList.toggle("muted", readOnly);
-    if (readOnly) {
-      e.editHint.textContent = `Resultado grande, de solo lectura. La edición en la tabla está disponible con REST hasta ${LARGE_FROM.toLocaleString()} filas.`;
-    } else if (canEdit) {
-      const n = this.visibleCount;
-      e.editHint.replaceChildren(
-        h("span", { "data-icon": "edit" }),
-        ` Doble clic en una celda de ${this.meta.sobject} para editarla · `,
-        h("span", { class: "kbd" }, "Ctrl"), "+", h("span", { class: "kbd" }, "Enter"),
-        ` aplica el valor a ${n === 1 ? "la fila visible" : `las ${n.toLocaleString()} filas visibles`}.`
-      );
-      Icons.hydrate(e.editHint);
+    let tip = "";
+    if (this.large) {
+      if (this.state !== "running") tip = `Resultado grande, de solo lectura. La edición en la tabla está disponible con REST hasta ${LARGE_FROM.toLocaleString()} filas.`;
+    } else if (this._editCols.size) {
+      tip = `Doble clic o el lápiz editan una celda de ${this.objectName}. Enter guarda el valor en la fila y Ctrl/Cmd+Enter lo aplica a todas las filas visibles.`;
     }
+    e.editHint.hidden = !tip;
+    e.editHint.dataset.tip = tip;
+    e.editHint.setAttribute("aria-label", tip);
 
     const q = e.filter.value.trim();
     const total = this.count;
@@ -695,6 +744,12 @@ export class ResultsTable {
 
   _cellEl(r, col) {
     const td = document.createElement("td");
+    const draft = r.drafts?.[col];
+    if (draft) {
+      td.className = "editable editing";
+      td.append(draft);
+      return td;
+    }
     const changed = r.edits && col in r.edits;
     const v = this._value(r, col);
     if (this._editCols.has(col)) td.className = "editable";
@@ -723,8 +778,10 @@ export class ResultsTable {
       return td;
     }
     if (typeof v === "boolean") td.classList.add(v ? "bool-true" : "bool-false");
-    td.textContent = s;
-    if (!changed && s.length > 50) td.title = s;
+    const text = this._fmt && typeof v === "string" ? this._fmt(v) : s;
+    td.textContent = text;
+    if (text !== s) td.title = changed ? `${td.title}\nAhora: ${s}` : s; // el valor original completo
+    else if (!changed && s.length > 50) td.title = s;
     return td;
   }
 
@@ -773,6 +830,8 @@ export class ResultsTable {
   _startEdit(td, r, col, f) {
     if (this.saving || td.querySelector(".cell-input")) return;
     const current = this._value(r, col);
+    // Si la tabla muestra las fechas en UTC, también se editan en UTC.
+    const utc = this.dates.short && this.dates.zone === "utc";
     let input;
     if (f.type === "boolean") {
       input = h("input", { type: "checkbox" });
@@ -790,7 +849,11 @@ export class ResultsTable {
       input = h("input", { type: "datetime-local", step: "1" });
       if (current) {
         const d = parseSfDate(current);
-        if (!isNaN(d)) input.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        if (!isNaN(d)) {
+          input.value = utc
+            ? d.toISOString().slice(0, 19)
+            : `${String(d.getFullYear()).padStart(4, "0")}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
       }
     } else if (NUMBER_TYPES.has(f.type)) {
       input = h("input", { type: "number", step: "any" });
@@ -804,30 +867,29 @@ export class ResultsTable {
       input.value = current ?? "";
     }
     input.classList.add("cell-input");
-    input.title = "Enter guarda en la fila · Ctrl+Enter aplica a todas las filas visibles · Esc cancela";
+    input.title = `Enter guarda en la fila · Ctrl+Enter aplica a todas las filas visibles · Esc cancela${f.type === "datetime" ? ` · Hora ${utc ? "UTC" : "local"}` : ""}`;
 
     let done = false;
-    const finish = (commit, all = false) => {
+    const finish = (commit, { all = false, enter = false } = {}) => {
       if (done) return;
-      if (commit && input.validity?.badInput) {
-        // El navegador entrega "" para un valor a medias: sin este aviso se guardaría como vacío.
+      const problem = commit && inputProblem(input, f);
+      if (problem) {
+        // La celda queda en rojo con lo escrito, aunque la fila salga de la vista, hasta corregirla o pulsar Esc.
+        if (enter || !input.classList.contains("invalid")) toast(problem, "error");
         input.classList.add("invalid");
-        toast(NUMBER_TYPES.has(f.type) ? "El número no es válido" : "La fecha está incompleta o no es válida", "error");
-        return;
-      }
-      if (commit && f.type === "reference" && input.value.trim() && !isRecordId(input.value.trim())) {
-        input.classList.add("invalid");
-        toast("Introduce un Id de 15 o 18 caracteres", "error");
+        r.drafts = { ...r.drafts, [col]: input };
+        this._renderSaveBar();
         return;
       }
       done = true;
-      this._editing = null;
+      if (this._editing?.input === input) this._editing = null;
+      dropDraft(r, col);
       if (commit && all) {
-        this._applyEdit(this.view, col, this._readInput(input, f), f);
+        this._applyEdit(this.view, col, this._readInput(input, f, utc), f);
         this.render();
         return;
       }
-      if (commit) this._applyEdit([r], col, this._readInput(input, f), f);
+      if (commit) this._applyEdit([r], col, this._readInput(input, f, utc), f);
       this._refreshRow(r);
     };
     input.addEventListener("keydown", (ev) => {
@@ -835,24 +897,27 @@ export class ResultsTable {
       if (ev.key === "Escape") finish(false);
       else if (ev.key === "Enter") {
         ev.preventDefault();
-        finish(true, ev.ctrlKey || ev.metaKey);
+        finish(true, { all: ev.ctrlKey || ev.metaKey, enter: true });
       }
     });
+    input.addEventListener("input", () => input.classList.remove("invalid"));
+    input.addEventListener("focus", () => (this._editing = { input, finish }));
     input.addEventListener("blur", () => finish(true));
     if (f.type === "boolean" || f.type === "picklist") input.addEventListener("change", () => finish(true));
     td.replaceChildren(input);
     td.classList.remove("null", "changed");
-    this._editing = { tr: td.parentElement, finish };
+    td.classList.add("editing");
+    this._editing = { input, finish };
     input.focus();
     if (input.select && input.type === "text") input.select();
   }
 
-  _readInput(input, f) {
+  _readInput(input, f, utc) {
     if (f.type === "boolean") return input.checked;
     const raw = input.value;
     if (raw === "") return null;
     if (NUMBER_TYPES.has(f.type)) return Number(raw);
-    if (f.type === "datetime") return new Date(raw).toISOString();
+    if (f.type === "datetime") return new Date(utc ? `${raw}Z` : raw).toISOString(); // siempre ISO 8601
     if (f.type === "reference") return raw.trim();
     return raw;
   }
@@ -860,6 +925,7 @@ export class ResultsTable {
   /** Aplica el valor a las filas indicadas (una o todas las visibles con Ctrl+Enter). */
   _applyEdit(targets, col, value, f) {
     for (const r of targets) {
+      dropDraft(r, col);
       const original = r.flat[col];
       const same = (original ?? null) === (value ?? null) ||
         (original != null && value != null && (String(original) === String(value) || (f?.type === "datetime" && sameInstant(original, value))));
@@ -880,15 +946,35 @@ export class ResultsTable {
     const e = this.els;
     const rows = this.rows.filter((r) => r.edits);
     const cells = rows.reduce((n, r) => n + Object.keys(r.edits).length, 0);
-    e.saveBar.hidden = !rows.length && !this.saving;
-    e.saveCount.textContent = `${plural(cells, "cambio", "cambios")} en ${plural(rows.length, "registro", "registros")}`;
-    e.commit.disabled = this.saving || !rows.length;
+    const drafts = this.rows.reduce((n, r) => n + (r.drafts ? Object.keys(r.drafts).length : 0), 0);
+    e.saveBar.hidden = !rows.length && !drafts && !this.saving;
+    e.saveCount.textContent = [
+      (rows.length || !drafts) && `${plural(cells, "cambio", "cambios")} en ${plural(rows.length, "registro", "registros")}`,
+      drafts && `${plural(drafts, "valor", "valores")} por corregir`,
+    ].filter(Boolean).join(" · ");
+    e.commit.disabled = this.saving || (!rows.length && !drafts);
     e.discard.disabled = this.saving;
+  }
+
+  /** Antes de guardar hay que corregir los valores no válidos: lleva a la primera celda con uno. */
+  _showDraft(r) {
+    if (!this.view.includes(r)) {
+      this.els.filter.value = ""; // el filtro la ocultaba
+      this._viewDirty = true;
+      this.render();
+    }
+    this.table.scrollToRow(this.view.indexOf(r));
+    const [input] = Object.values(r.drafts);
+    input.classList.add("invalid");
+    input.focus();
+    toast("Corrige el valor marcado en rojo antes de guardar, o pulsa Esc para descartarlo", "error", 5000);
   }
 
   /** Guarda los cambios: sObject Collections en lotes de 200 (Tooling: registro a registro). */
   async commit() {
     const sf = this.getApi();
+    const wrong = this.rows.find((r) => r.drafts);
+    if (wrong) return this._showDraft(wrong);
     const rows = this.rows.filter((r) => r.edits);
     if (!sf || !rows.length || this.saving) return;
     const { sobject, tooling } = this.meta;
@@ -1046,7 +1132,11 @@ export class ResultsTable {
   }
 
   _table(rows) {
-    return [this.columns, ...rows.map((r) => this.columns.map((c) => exportValue(r.flat[c])))];
+    return [this.columns, ...rows.map((r) => this.columns.map((c) => exportValue(r.flat[c], this._fmt)))];
+  }
+
+  _json(rows) {
+    return JSON.stringify(rows.map((r) => formatDates(stripAttributes(r.raw), this._fmt)), null, 2);
   }
 
   _scope(rows) {
@@ -1121,7 +1211,7 @@ export class ResultsTable {
       await copyText(toDelimited(this._table(rows), ","));
       toast(`${this._scope(rows)} copiadas como CSV`);
     } else if (kind === "json") {
-      await copyText(JSON.stringify(rows.map((r) => stripAttributes(r.raw)), null, 2));
+      await copyText(this._json(rows));
       toast(`${this._scope(rows)} copiadas como JSON`);
     }
   }
@@ -1132,7 +1222,7 @@ export class ResultsTable {
     if (!rows) return;
     const name = `${this.meta.sobject || "query"}-${timestamp()}.${kind}`;
     if (kind === "csv") download(name, "﻿" + toDelimited(this._table(rows), ","), "text/csv;charset=utf-8");
-    else download(name, JSON.stringify(rows.map((r) => stripAttributes(r.raw)), null, 2), "application/json");
+    else download(name, this._json(rows), "application/json");
     toast(`${name} descargado`);
   }
 }

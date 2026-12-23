@@ -1,62 +1,37 @@
-// Nodal · Aviso al terminar procesos largos: sonido y título de la pestaña. Lo comparten
-// Data Export y Jobs (la notificación de escritorio está en lib/notify.js).
-import { toast } from "./notify.js";
-import { readValue, setValues } from "./storage-safe.js";
+// Nodal · Aviso al terminar una consulta de Data Export o un job: tarjeta en la esquina, sonido,
+// notificación del sistema y título de la pestaña, todos con el mismo umbral de duración.
+import { getNotifyPrefs, notifyDesktop, showCard } from "./notify.js";
+import { playSound } from "./sound.js";
 
-const Compat = globalThis.NodalCompat;
-const SOUND_KEY = "nodal.sound";
-let on = true;
 let titleBefore = null;
 
-/** Prepara el botón que activa o silencia el sonido. */
-export async function bindSoundButton(btn) {
-  const render = () => {
-    btn.setAttribute("aria-pressed", String(on));
-    btn.classList.toggle("is-muted", !on);
-    btn.dataset.tip = `Sonido al terminar: ${on ? "activado" : "silenciado"}`;
-    btn.dataset.icon = on ? "bell" : "bellOff";
-    btn.querySelector("svg")?.remove();
-    globalThis.NodalIcons.hydrate(btn.parentElement);
-  };
-  btn.addEventListener("click", () => {
-    on = !on;
-    setValues({ [SOUND_KEY]: on });
-    render();
-    if (on) playChime(true);
-    toast(on ? "Sonido activado para procesos largos" : "Sonido silenciado", "info", 1600);
-  });
-  on = (await readValue(SOUND_KEY)) !== false;
-  render();
+/**
+ * event, ok, ms y context: como en notifyDesktop(). title: "Consulta completada".
+ * tabTitle: texto para el título de la pestaña mientras esté oculta.
+ * Los fallos no esperan al umbral. Devuelve true si se mostró la tarjeta.
+ */
+export async function announceFinish({ event, ok, ms, title, message, context = "", tabTitle = title }) {
+  const { desktop, finish } = await getNotifyPrefs();
+  if (ok && ms < desktop.minSeconds * 1000) return false;
+  const mark = ok ? "✓" : "✕";
+  if (finish.card) showCard({ ok, title, message, context });
+  alertTitle(`${mark} ${tabTitle}`);
+  // La notificación del sistema va sin su propio sonido si ya ha sonado el de Nodal.
+  const played = await playSound(ok);
+  notifyDesktop({ event, ok, ms, title: `${mark} ${title}`, message, context, silent: played });
+  return finish.card;
 }
 
-/** Crea o reanuda el AudioContext durante el gesto del usuario (requisito de autoplay). */
-export function prepareAudio() {
-  if (on) Compat.audioContext();
-}
-
-/** Tono breve de dos notas: ascendente si terminó bien, descendente si falló. */
-export async function playChime(ok) {
-  const ctx = on ? await Compat.audioContext() : null;
-  if (!ctx) return;
-  const notes = ok ? [659.25, 987.77] : [587.33, 392.0];
-  const t0 = ctx.currentTime + 0.03;
-  notes.forEach((freq, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const start = t0 + i * 0.15;
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, start);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.16, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.36);
-  });
+/** Botones "Probar": el sonido elegido y la tarjeta, aunque estén desactivados. Devuelve false si no pudo sonar. */
+export function previewFinish(ok) {
+  showCard(ok
+    ? { ok, title: "Consulta completada", message: "Account · 1.250 registros en 4.2 s", context: "Aviso de prueba" }
+    : { ok, title: "La consulta falló", message: "INVALID_FIELD: No such column 'Nombre__c'", context: "Aviso de prueba" });
+  return playSound(ok, { force: true });
 }
 
 /** Con la pestaña oculta, muestra el resultado en su título hasta que se vuelva a ella. */
-export function alertTitle(text) {
+function alertTitle(text) {
   if (!document.hidden) return;
   titleBefore ??= document.title;
   document.title = text;

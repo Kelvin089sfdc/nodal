@@ -373,7 +373,7 @@ function renderDrawer() {
           actBtn("rename", s.id, "edit", "Renombrar"),
           actBtn("duplicate", s.id, "clone", "Duplicar"),
           armed
-            ? h("button", { class: "btn btn-sm btn-danger ap-confirm", type: "button", "data-act": "delete", "data-id": s.id }, "¿Eliminar?")
+            ? h("button", { class: "btn btn-sm btn-destructive", type: "button", "data-act": "delete", "data-id": s.id }, "¿Eliminar?")
             : actBtn("delete", s.id, "trash", "Eliminar", { class: "btn btn-sm btn-ghost btn-icon danger" })));
     });
     $("#drawerFoot").replaceChildren(h("span", { class: "muted" }, `${MOD}+S guarda · ${MOD}+Shift+S guarda como · ${MOD}+O abre este panel`));

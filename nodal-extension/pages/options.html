@@ -64,10 +64,39 @@
 
     <section class="card op-card">
       <div class="toolbar">
+        <h2 class="card-title">Fechas en Data Export</h2>
+        <span class="muted rc-meta">También se usa al descargar resultados desde Jobs.</span>
+      </div>
+      <div id="datesPanel" class="op-dates"></div>
+    </section>
+
+    <section class="card op-card" id="avisos">
+      <div class="toolbar">
+        <h2 class="card-title">Sonido de las notificaciones</h2>
+        <span class="muted rc-meta">Data Export y Jobs. Son los mismos ajustes que abre el botón de la campana.</span>
+      </div>
+      <div id="soundPanel"></div>
+    </section>
+
+    <section class="card op-card">
+      <div class="toolbar">
         <h2 class="card-title">Notificaciones</h2>
-        <span class="muted rc-meta">Se aplican al instante en Data Export, Data Import, Anonymous Apex, Show All Data, Debug Logs y el panel.</span>
+        <span class="muted rc-meta">Se aplican al instante en Data Export, Jobs, Data Import, Anonymous Apex, Show All Data, Debug Logs y el panel.</span>
       </div>
       <div class="op-notify">
+        <div class="op-notify-col">
+          <h3 class="op-sub"><span data-icon="clock"></span>Cuándo avisar</h3>
+          <label class="op-field">
+            <span>Duración mínima de la operación</span>
+            <select id="nMinSeconds"></select>
+            <small class="muted">Vale para el sonido, la tarjeta y el escritorio. Los errores se avisan sin esperar a este umbral.</small>
+          </label>
+        </div>
+        <div class="op-notify-col">
+          <h3 class="op-sub"><span data-icon="info"></span>Tarjeta al terminar</h3>
+          <label class="switch"><input type="checkbox" id="nCard"><span class="slider"></span>Mostrarla en la esquina inferior derecha</label>
+          <small class="muted op-indent">Si la pestaña no está a la vista, la tarjeta espera a que vuelvas.</small>
+        </div>
         <div class="op-notify-col">
           <h3 class="op-sub"><span data-icon="bell"></span>Escritorio</h3>
           <label class="switch"><input type="checkbox" id="nDesktop"><span class="slider"></span>Activar notificaciones de escritorio</label>
@@ -76,11 +105,6 @@
             <div id="nEvents" class="op-checks"></div>
             <label class="op-check"><input type="checkbox" id="nOnlyHidden">Solo si la pestaña de Nodal no está activa</label>
             <label class="op-check"><input type="checkbox" id="nSilent">Modo silencioso (sin sonido del sistema)</label>
-            <label class="op-field">
-              <span>Duración mínima de la operación</span>
-              <select id="nMinSeconds"></select>
-              <small class="muted">Los errores se avisan sin esperar a este umbral.</small>
-            </label>
           </fieldset>
           <div class="op-actions">
             <button id="testDesktop" class="btn" type="button" data-icon="bell">&nbsp;Probar notificación de escritorio</button>
@@ -110,7 +134,7 @@
     <section class="card op-card">
       <div class="toolbar">
         <h2 class="card-title">Copia de seguridad</h2>
-        <span class="muted rc-meta">Configuración, notificaciones, orgs, Saved Queries y Saved Scripts en un archivo JSON.</span>
+        <span class="muted rc-meta">Configuración, fechas, notificaciones, orgs, Saved Queries y Saved Scripts en un archivo JSON. El audio propio no se incluye.</span>
       </div>
       <div class="op-backup">
         <div class="op-backup-col">

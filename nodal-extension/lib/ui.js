@@ -60,6 +60,14 @@ export function hideError(el) {
   el.hidden = true;
 }
 
+// ---------- Tablas ----------
+/** Flecha de orden de una cabecera. dir: 1 ascendente, -1 descendente, 0 sin orden (se ve al pasar el cursor). */
+export function sortIndicator(dir) {
+  const el = h("span", { class: `sort-ind${dir ? "" : " off"}` });
+  el.innerHTML = globalThis.NodalIcons.svg(dir < 0 ? "arrowDown" : "arrowUp"); // marcado propio (lib/icons.js)
+  return el;
+}
+
 // ---------- Confirmación visual en botones ----------
 // Último elemento pulsado (ratón o Enter/Espacio) para saber qué botón lanzó una copia.
 let lastPress = { el: null, at: 0 };

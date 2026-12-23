@@ -111,7 +111,7 @@ function renderTable() {
   });
   $("#count").textContent = `${rows.length} límites`;
   $("#table").replaceChildren(
-    h("thead", {}, h("tr", {}, h("th", {}, "Límite"), h("th", {}, "Usado"), h("th", {}, "Máximo"), h("th", {}, "Restante"), h("th", { class: "lm-bar" }, "% uso"))),
+    h("thead", {}, h("tr", {}, h("th", {}, "Límite"), h("th", { class: "num" }, "Usado"), h("th", { class: "num" }, "Máximo"), h("th", { class: "num" }, "Restante"), h("th", { class: "lm-bar" }, "% uso"))),
     h("tbody", {}, rows.map((r) => h("tr", { class: r.child ? "lm-child" : null },
       h("td", { class: "api" }, r.name),
       h("td", { class: "num" }, r.used.toLocaleString()),

@@ -4,7 +4,7 @@
 // real (PATCH) con errores de validación por campo, Clone Record y enlace a la
 // definición de cada campo en Setup.
 import { SalesforceAPI, isRecordId, toId18, soqlString } from "../lib/salesforce-api.js";
-import { $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, initTopbar, loadOrgInfo } from "../lib/ui.js";
+import { $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, initTopbar, loadOrgInfo, sortIndicator } from "../lib/ui.js";
 import { notifyDesktop } from "../lib/notify.js";
 import { renderJson, setAllExpanded } from "../lib/json-view.js";
 
@@ -397,7 +397,7 @@ function render() {
         state.sortKey = key;
         render();
       },
-    }, label + (state.sortKey === key ? (state.sortDir > 0 ? " ▲" : " ▼") : ""));
+    }, label, sortIndicator(state.sortKey === key ? state.sortDir : 0));
 
   const tbody = document.createElement("tbody");
   for (const f of fields) {
@@ -481,15 +481,18 @@ function renderValueCell(td, f) {
 
   if (isEditable(f)) {
     td.classList.add("editable");
-    td.append(h("button", {
-      class: "edit-btn",
+    const pencil = h("button", {
+      class: "cell-edit",
+      type: "button",
       title: "Editar",
       "aria-label": `Editar ${f.label}`,
       onclick: (e) => {
         e.stopPropagation();
         startEdit(td, f);
       },
-    }, "✎"));
+    });
+    pencil.innerHTML = Icons.svg("edit"); // marcado propio (lib/icons.js)
+    td.append(pencil);
     td.ondblclick = () => startEdit(td, f);
   }
 }
@@ -587,6 +590,7 @@ function startEdit(td, f) {
 
   td.replaceChildren(input);
   td.classList.remove("changed");
+  td.classList.add("editing");
   input.focus();
   if (input.type === "text") input.select();
 }

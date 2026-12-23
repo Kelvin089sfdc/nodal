@@ -249,6 +249,84 @@ export function bulkCheck(soql) {
   return { problem: found.size ? `Bulk API 2.0 no admite ${[...found].join(", ")}. Desactiva Bulk API 2.0 para ejecutar esta consulta con REST.` : "", columns };
 }
 
+const COMPOUND_TYPES = new Set(["address", "location"]);
+
+/** Campos del SELECT principal (sin funciones ni subconsultas), FIELDS(…) incluido, y alias del objeto. */
+function selectList(soql) {
+  const toks = tokenize(soql).filter((t) => t.type !== "ws");
+  const items = [];
+  let depth = 0;
+  let from = -1;
+  for (let i = 0; i < toks.length && from < 0; i++) {
+    const t = toks[i];
+    if (t.value === "(") depth++;
+    else if (t.value === ")") depth--;
+    if (depth || t.type !== "ident") continue;
+    const up = t.value.toUpperCase();
+    if (up === "FROM") from = i;
+    else if (toks[i + 1]?.value === "(") {
+      if (up === "FIELDS" && toks[i + 3]?.value === ")") items.push({ start: t.start, end: toks[i + 3].end, name: `FIELDS(${toks[i + 2].value.toUpperCase()})`, group: toks[i + 2].value.toUpperCase() });
+    } else if (up !== "SELECT") items.push({ start: t.start, end: t.end, name: t.value });
+  }
+  const next = from < 0 ? null : toks[from + 2];
+  return { items, alias: next?.type === "ident" && !KEYWORDS.has(next.value.toUpperCase()) ? next.value : null };
+}
+
+/**
+ * Campos compuestos (direcciones y geolocalizaciones) y FIELDS() del SELECT: Bulk API 2.0 no los admite.
+ * describe(objeto): metadatos del objeto. Devuelve null si no hay ninguno o
+ * { names, soql }: los encontrados y la misma consulta con sus componentes (null si no se puede escribir).
+ */
+export async function compoundFields(soql, describe) {
+  const object = mainObject(soql);
+  if (!object) return null;
+  const { items, alias } = selectList(soql);
+  const load = (name) => describe(name).catch(() => null); // sin metadatos decide Salesforce
+  const main = await load(object);
+  const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+  const found = [];
+  for (const it of items) {
+    if (it.group) {
+      const wanted = main?.fields.filter((f) => f.type !== "base64" && !COMPOUND_TYPES.has(f.type) && (it.group === "ALL" || f.custom === (it.group === "CUSTOM")));
+      found.push({ ...it, parts: wanted?.map((f) => f.name) });
+      continue;
+    }
+    const path = it.name.split(".");
+    if (path.length > 1 && (same(path[0], alias) || same(path[0], object))) path.shift();
+    // Describir el objeto de cada relación cuesta una llamada: sólo si el nombre puede ser de un campo compuesto.
+    if (path.length > 1 && !/(address|location|__c)$/i.test(path.at(-1))) continue;
+    let desc = main;
+    for (const rel of path.slice(0, -1)) {
+      const ref = desc?.fields.find((f) => same(f.relationshipName, rel));
+      desc = ref?.referenceTo?.length === 1 ? await load(ref.referenceTo[0]) : null;
+    }
+    const field = desc?.fields.find((f) => same(f.name, path.at(-1)));
+    if (!field || !COMPOUND_TYPES.has(field.type)) continue;
+    const prefix = it.name.slice(0, it.name.lastIndexOf(".") + 1);
+    found.push({ ...it, parts: desc.fields.filter((f) => f.compoundFieldName === field.name && f.name !== field.name).map((f) => prefix + f.name) });
+  }
+  if (!found.length) return null;
+
+  const names = [...new Set(found.map((f) => f.name))];
+  if (found.some((f) => !f.parts?.length)) return { names, soql: null };
+  // Un campo repetido hace fallar la consulta: cada componente se añade sólo si no estaba.
+  const replaced = new Set(found.map((f) => f.start));
+  const seen = new Set(items.filter((it) => !replaced.has(it.start)).map((it) => it.name.toLowerCase()));
+  let out = "";
+  let at = 0;
+  for (const f of found) {
+    const parts = f.parts.filter((p) => !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()));
+    out += soql.slice(at, f.start);
+    at = f.end;
+    if (parts.length) out += parts.join(", ");
+    // Sin nada que añadir, el campo se quita junto con una de sus comas.
+    else if (/,\s*$/.test(out)) out = out.replace(/,\s*$/, "");
+    else at += soql.slice(at).match(/^\s*,\s*/)?.[0].length || 0;
+  }
+  return { names, soql: out + soql.slice(at) };
+}
+
 /** ¿Es una consulta agregada (GROUP BY o funciones de agregado en el SELECT)? */
 export function isAggregate(soql) {
   return /\bGROUP\s+BY\b/i.test(soql) || /\bSELECT\s+[^]*?\b(COUNT|COUNT_DISTINCT|SUM|AVG|MIN|MAX)\s*\(/i.test(soql.split(/\bFROM\b/i)[0] || "");

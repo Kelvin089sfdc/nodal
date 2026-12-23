@@ -3,12 +3,13 @@
 // los de consulta, repartidos en varios archivos si se pide.
 import { SalesforceAPI } from "../lib/salesforce-api.js";
 import { $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, download, initTopbar, loadOrgInfo } from "../lib/ui.js";
-import { notifyDesktop, fmtDuration } from "../lib/notify.js";
+import { fmtDuration } from "../lib/notify.js";
 import { isAbort } from "../lib/retry.js";
 import { JobProgress } from "../lib/job-progress.js";
-import { bindSoundButton, playChime, alertTitle } from "../lib/finish-alert.js";
+import { announceFinish } from "../lib/finish-alert.js";
+import { bindSoundButton } from "../lib/sound-panel.js";
 import { claimNotice, forgetJobs, getSplit, isJobId, recentJobs } from "../lib/job-store.js";
-import { PartsList, askSplit, downloadJobResults, fmtMB, partName } from "../lib/split-download.js";
+import { PartsList, askSplit, downloadJobResults, fmtMB, partName, withDates } from "../lib/split-download.js";
 
 const Icons = globalThis.NodalIcons;
 Icons.hydrate();
@@ -53,7 +54,7 @@ const parts = new PartsList($("#parts"));
 // ======================= Inicio =======================
 async function init() {
   initTopbar(host, "jobs");
-  bindSoundButton($("#soundBtn"));
+  bindSoundButton($("#soundBtn"), host);
   document.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => {
     state.kind = b.dataset.kind;
     document.querySelectorAll("[data-kind]").forEach((x) => {
@@ -220,20 +221,18 @@ async function poll() {
 
 const describe = (j) => `${j.kind === "query" ? "Query" : j.info.operation || "Ingest"} de ${j.info.object || "SOQL"}`;
 
-/** Notificación, sonido y título al terminar un job que se estaba siguiendo (una sola pestaña avisa). */
+/** Avisos al terminar un job que se estaba siguiendo (una sola pestaña avisa). */
 async function announce(j) {
   if (j.info.state === "Aborted" || !(await claimNotice(j.id))) return;
   const ok = j.info.state === "JobComplete";
   const n = Number(j.info.numberRecordsProcessed) || 0;
   const failed = Number(j.info.numberRecordsFailed) || 0;
-  const title = ok ? `✓ ${describe(j)} completado` : `✕ ${describe(j)} falló`;
+  const title = `${describe(j)}: ${ok ? "completado" : "falló"}`;
   const message = ok
     ? `${n.toLocaleString()} registros${failed ? `, ${failed.toLocaleString()} con error,` : ""} en ${fmtDuration(elapsed(j))}`
     : String(j.info.errorMessage || "Salesforce detuvo el job.").split("\n")[0];
-  notifyDesktop({ event: j.kind === "query" ? "export" : "import", ok, ms: elapsed(j), title, message, context: `${j.id} · ${sf.apiHost}` });
-  playChime(ok);
-  alertTitle(title);
-  toast(`${title} · ${message}`, ok ? "success" : "error", 5000);
+  const shown = await announceFinish({ event: j.kind === "query" ? "export" : "import", ok, ms: elapsed(j), title, message, context: `${j.id} · ${sf.apiHost}` });
+  if (!shown) toast(`${title} · ${message}`, ok ? "success" : "error", 5000); // por debajo del umbral o sin tarjeta
 }
 
 /** Jobs lanzados desde Data Export que terminaron sin ninguna página de Nodal abierta. */
@@ -300,7 +299,7 @@ function button(label, icon, tip, onclick, cls = "") {
 /** Acciones disponibles según el tipo y el estado del job. */
 function actionsOf(j) {
   const out = [];
-  if (!isFinal(j)) out.push(button("Abortar", "stop", "Abortar el job en Salesforce", () => abortJob(j), "btn-danger-outline"));
+  if (!isFinal(j)) out.push(button("Abortar", "stop", "Abortar el job en Salesforce", () => abortJob(j), "btn-destructive-text"));
   else if (j.kind === "query") {
     if (j.info.state === "JobComplete") out.push(button("Descargar", "download", "Descargar los resultados en CSV, en uno o varios archivos", () => downloadQuery(j)));
   } else {
@@ -449,8 +448,11 @@ async function downloadIngest(j, { kind, label }) {
     const head = bytes.indexOf(10);
     if (head < 0 || head >= bytes.length - 1) return toast(`El job ${j.id} no tiene registros en «${label}»`, "info");
     const name = partName(`${j.info.object || "job"}_${j.info.operation || "ingest"}_${kind}`, 1, true);
-    download(name, new Blob([bom ? "\uFEFF" : "", buffer], { type: "text/csv;charset=utf-8" }));
-    toast(`${name} descargado (${fmtMB(buffer.byteLength)})`);
+    // Los fallidos y sin procesar se vuelven a importar: sus fechas quedan como las dio Salesforce.
+    const body = kind === "successfulResults" ? await withDates(buffer) : buffer;
+    const file = new Blob([bom ? "\uFEFF" : "", body], { type: "text/csv;charset=utf-8" });
+    download(name, file);
+    toast(`${name} descargado (${fmtMB(file.size)})`);
   });
 }
 

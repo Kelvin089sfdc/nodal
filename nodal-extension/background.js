@@ -5,7 +5,7 @@
 //    a *.my.salesforce.com desde *.lightning.force.com por CORS.
 //  · Guarda las preferencias por org (color de favicon, etiqueta, versión de API).
 //  · Abre las páginas de la extensión y alterna el panel (icono y atajo).
-//  · Muestra notificaciones de escritorio (consultas largas del Data Export) y,
+//  · Muestra notificaciones de escritorio (consultas y jobs terminados) y,
 //    al hacer clic, enfoca la pestaña que la generó.
 import "./lib/browser-compat.js";
 import { getSession, toLightningHost } from "./lib/session.js";
@@ -399,8 +399,9 @@ ext.notifications.onClicked.addListener(async (id) => {
       return targets;
     });
     if (!t) return;
-    await ext.tabs.update(t.tabId, { active: true });
-    await ext.windows.update(t.windowId, { focused: true });
+    // La pestaña puede haber cambiado de ventana desde que se creó el aviso.
+    const tab = await ext.tabs.update(t.tabId, { active: true });
+    await ext.windows.update(tab?.windowId ?? t.windowId, { focused: true });
   } catch {
     /* la pestaña ya se cerró */
   }

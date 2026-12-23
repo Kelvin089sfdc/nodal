@@ -11,9 +11,9 @@
 <body class="tool-page di-page">
   <header class="topbar">
     <img class="logo" src="../icons/nodal-icon.svg" alt=""><span class="brand">Nodal</span><span class="sep"></span>
+    <h1>Data Import</h1>
     <span class="org-pill" id="orgHost">Conectando…</span>
     <span id="envBadge" hidden></span>
-    <h1 class="di-title">Data Import</h1>
     <span class="spacer"></span>
     <nav id="nav"></nav>
     <button id="helpBtn" class="tb-icon" type="button" aria-label="Ayuda de Data Import" data-tip="Ayuda" data-icon="help"></button>
@@ -117,7 +117,7 @@
           <h2 class="di-card-title" id="mapTitle">Field Mapping</h2>
           <span id="mapSummary" class="di-map-summary"></span>
         </div>
-        <div id="detectNote" class="di-detect" hidden></div>
+        <div id="detectNote" class="notice" hidden></div>
         <div id="mapping" class="di-map-list"></div>
         <div id="validation" class="alert-warn" hidden></div>
       </section>
@@ -173,11 +173,11 @@
     </section>
   </main>
 
-  <dialog id="helpDialog" class="qe-dialog di-help">
+  <dialog id="helpDialog" class="qe-dialog help-dialog">
     <div class="json-bar">
       <b>Cómo usar Data Import</b>
       <span class="spacer"></span>
-      <button class="btn btn-sm btn-icon" type="button" id="helpClose" aria-label="Cerrar" data-icon="x"></button>
+      <button class="btn btn-sm btn-ghost btn-icon" type="button" id="helpClose" aria-label="Cerrar" data-icon="x"></button>
     </div>
     <div class="qe-dialog-body">
       <ol>

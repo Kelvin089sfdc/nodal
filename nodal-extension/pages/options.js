@@ -2,8 +2,8 @@
 // Pestaña predeterminada del panel, botones visibles de la barra, API Version
 // predeterminada, color de favicon / etiqueta / versión por org y copia de
 // seguridad (exportar / importar JSON con configuración, orgs y Saved Queries).
-// Notificaciones: escritorio por evento / umbral / pestaña inactiva / silencio y
-// toasts por posición, duración y filtro, con botones de prueba.
+// Fechas cortas de Data Export. Notificaciones: sonido y tarjeta al terminar, escritorio por
+// evento / pestaña inactiva / silencio y toasts por posición, duración y filtro, con botones de prueba.
 import {
   SETTINGS_KEY, DEFAULT_API_VERSION, POPUP_TABS, TOOLBAR_ITEMS, FAVICON_PRESETS, THEMES,
   getSettings, saveSettings, getOrgs, updateOrg, removeOrg, normalizeSettings, isColor, isApiVersion, onSettingsChange,
@@ -16,6 +16,10 @@ import {
 } from "../lib/notify.js";
 import { $, h, getParams, toast, showError, hideError, copyText, download, timestamp, initTopbar } from "../lib/ui.js";
 import { readBackup, readValue, restoreBackup, updateValue } from "../lib/storage-safe.js";
+import { getSound, saveSound, normalizeSound } from "../lib/sound.js";
+import { soundPanel } from "../lib/sound-panel.js";
+import { normalizeDates } from "../lib/date-format.js";
+import { datesPanel, getDates, saveDates } from "../lib/date-prefs.js";
 
 const Compat = globalThis.NodalCompat;
 const Icons = globalThis.NodalIcons;
@@ -45,6 +49,10 @@ async function init() {
   bindBackup();
   bindAutoBackup();
   bindNotify();
+  $("#datesPanel").append(datesPanel());
+  $("#soundPanel").append(soundPanel());
+  Icons.hydrate($("#soundPanel"));
+  if (location.hash === "#avisos") $("#avisos").scrollIntoView();
   $("#orgSearch").addEventListener("input", renderOrgs);
   await reload();
   onSettingsChange(reload);
@@ -246,6 +254,7 @@ function renderNotify() {
   const dur = $("#nDuration");
   if (![...dur.options].some((o) => Number(o.value) === t.duration)) dur.append(h("option", { value: String(t.duration) }, `${t.duration} s`));
   dur.value = String(t.duration);
+  $("#nCard").checked = notify.finish.card;
   $("#nHideRoutine").checked = t.hideRoutine;
   for (const input of document.querySelectorAll('input[name="nPos"]')) input.checked = input.value === t.position;
 }
@@ -274,7 +283,7 @@ function bindNotify() {
     $("#nSilent").disabled = true;
     $("#nSilent").parentElement.title = "Firefox no permite silenciar sus notificaciones desde una extensión: usa el modo No molestar del sistema.";
   }
-  $("#nMinSeconds").replaceChildren(...MIN_SECONDS.map((s) => h("option", { value: String(s) }, s === 0 ? "0 s · avisar siempre" : `${s} s o más`)));
+  $("#nMinSeconds").replaceChildren(...MIN_SECONDS.map((s) => h("option", { value: String(s) }, s === 0 ? "0 s · siempre, también en consultas rápidas" : `${s} s o más`)));
   $("#nDuration").replaceChildren(...TOAST_DURATIONS.map((d) => h("option", { value: String(d.value) }, d.label)));
   // Orden visual de la miniatura: arriba izquierda/derecha, abajo izquierda/derecha.
   const order = ["top-left", "top-right", "bottom-left", "bottom-right"];
@@ -299,6 +308,8 @@ function bindNotify() {
     const s = Number(e.target.value);
     patchNotify({ desktop: { minSeconds: s } }, s ? `Aviso para operaciones de ${s} s o más` : "Aviso al terminar cualquier operación");
   });
+  $("#nCard").addEventListener("change", (e) =>
+    patchNotify({ finish: { card: e.target.checked } }, e.target.checked ? "Se mostrará la tarjeta al terminar" : "Tarjeta al terminar desactivada"));
   $("#nDuration").addEventListener("change", (e) => patchNotify({ toast: { duration: Number(e.target.value) } }, `Duración de los toasts: ${String(e.target.value).replace(".", ",")} s`));
   $("#nHideRoutine").addEventListener("change", (e) =>
     patchNotify({ toast: { hideRoutine: e.target.checked } }, e.target.checked ? "Avisos rutinarios ocultos (los errores se siguen mostrando)" : "Se muestran todos los avisos"));
@@ -368,6 +379,8 @@ async function buildBackup() {
     settings: await getSettings(),
     orgs: await getOrgs(),
     notifications: await getNotifyPrefs(),
+    sound: await getSound(),
+    dates: await getDates(),
   };
   if ($("#incScripts").checked) {
     out.apexScripts = (await Scripts.loadScripts()).map(({ name, label, code, created, updated }) => ({ name, label, code, created, updated }));
@@ -455,7 +468,8 @@ async function importFile(f) {
   const scripts = Array.isArray(data.apexScripts) ? data.apexScripts.map(Scripts.normalizeScript).filter(Boolean) : [];
   const summary = [
     data.settings ? "· Configuración general (pestaña del panel, barra y API Version)" : null,
-    data.notifications ? "· Preferencias de notificaciones (escritorio y toasts)" : null,
+    data.notifications || data.sound ? "· Preferencias de notificaciones (sonido, escritorio y toasts)" : null,
+    data.dates ? "· Formato de las fechas en Data Export" : null,
     orgEntries.length ? `· ${orgEntries.length} org${orgEntries.length === 1 ? "" : "s"} (color, etiqueta y versión; se combinan con las actuales)` : null,
     saved.length ? `· ${saved.length} Saved Quer${saved.length === 1 ? "y" : "ies"} (las de igual nombre se sobrescriben)` : null,
     draft ? "· La consulta en curso de Data Export (reemplaza la actual)" : null,
@@ -470,6 +484,8 @@ async function importFile(f) {
   try {
     if (data.settings) await updateValue(SETTINGS_KEY, () => normalizeSettings(data.settings));
     if (data.notifications) await updateValue(NOTIFY_KEY, () => normalizeNotify(data.notifications));
+    if (data.sound) await saveSound(normalizeSound(data.sound));
+    if (data.dates) await saveDates(normalizeDates(data.dates));
     for (const [id, o] of orgEntries) {
       const patch = {};
       for (const k of ["apiHost", "lightningHost", "name", "instance", "environment", "color", "label", "apiVersion", "lastSeen"]) if (o?.[k] != null) patch[k] = o[k];
@@ -494,10 +510,12 @@ function renderShortcuts() {
     ["Alt+1 … Alt+4", "Pestañas del panel: Objects, Users, Shortcuts, Org"],
     ["A · P · N", "Show All Data · Show API Names · New record (pestaña Objects)"],
     ["Alt+↑ / Alt+↓", "Mover la pestaña lateral con el teclado (también se arrastra con el ratón)"],
-    [`${mod}+Enter`, "Ejecutar la consulta en Data Export o el script en Anonymous Apex"],
+    [`${mod}+Enter`, "Ejecutar la consulta en Data Export, el script en Anonymous Apex o la petición en REST Console"],
+    ["Ctrl+Espacio", "Data Export: sugerencias de objetos, campos y funciones"],
+    [`${mod}+Shift+F`, "Data Export: dar formato a la SOQL"],
     [`${mod}+Enter (editando una celda)`, "Data Export: aplicar el valor a todas las filas visibles"],
-    [`${mod}+S · ${mod}+Shift+S`, "Anonymous Apex: guardar el script · guardar como copia nueva"],
-    [`${mod}+O`, "Anonymous Apex: abrir Saved Scripts y recientes"],
+    [`${mod}+S · ${mod}+Shift+S`, "Data Export y Anonymous Apex: guardar · Anonymous Apex: guardar como copia nueva"],
+    [`${mod}+O · Tab`, "Anonymous Apex: abrir Saved Scripts y recientes · indentar"],
     ["Esc", "Detener la consulta en curso"],
     ["/", "Enfocar el filtro de Show All Data"],
   ];

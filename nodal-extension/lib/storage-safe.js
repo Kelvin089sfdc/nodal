@@ -19,7 +19,7 @@ const SCHEMA_VERSION = 3;
 /** Claves con datos del usuario que entran en la copia automática. */
 const USER_KEYS = [
   "nodal.qe.saved", "nodal.qe.history", "nodal.qe.current", "nodal.apex.scripts", "nodal.apex.history", "nodal.apex.current",
-  "nodal.settings", "nodal.orgs", "nodal.notifications",
+  "nodal.settings", "nodal.orgs", "nodal.notifications", "nodal.sound", "nodal.dates",
 ];
 
 /** Claves hasta la 1.3.0 → clave actual. */

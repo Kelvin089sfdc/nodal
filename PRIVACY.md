@@ -25,7 +25,8 @@ Nodal can only reach what your Salesforce user is already allowed to see or chan
 
 In the browser's local extension storage:
 
-- Preferences: panel, appearance, notifications and API version.
+- Preferences: panel, appearance, date format, notifications and API version.
+- The alert sound file, if you choose one of your own. It is only played on your device and stays until you remove it in Options.
 - Orgs you have used: org Id, name, domain, environment, colour and label.
 - Saved queries, query history and the query being edited.
 - Saved Apex scripts, recent executions and the script being edited.
@@ -97,7 +98,8 @@ Nodal solo llega a lo que tu usuario de Salesforce ya puede ver o cambiar. No se
 
 En el almacenamiento local de la extensión:
 
-- Preferencias: panel, apariencia, notificaciones y versión de API.
+- Preferencias: panel, apariencia, formato de fechas, notificaciones y versión de API.
+- El archivo de audio de los avisos, si eliges uno propio. Solo se reproduce en tu dispositivo y se conserva hasta que lo quites en Options.
 - Orgs que has usado: Id, nombre, dominio, entorno, color y etiqueta.
 - Consultas guardadas, historial de consultas y la consulta en curso.
 - Scripts de Apex guardados, ejecuciones recientes y el script en curso.

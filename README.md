@@ -32,7 +32,7 @@ El atajo `Ctrl+Alt+I` (`Ctrl+Option+I` en macOS) abre y cierra el panel.
 
 | Navegador | Versión mínima | Estado |
 |---|---|---|
-| Chrome, Edge, Brave, Opera | Chromium 116 | Paquete probado en Edge |
+| Chrome, Edge, Brave, Opera | Chromium 116 | Paquete probado en Chrome y Edge |
 | Firefox | 128 | Experimental: el paquete se genera, pero aún no se ha probado en Firefox |
 
 ## Instalación manual
@@ -65,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File nodal-extension\tools\build.ps1
 powershell -ExecutionPolicy Bypass -File nodal-extension\tools\verify.ps1
 ```
 
-`build.ps1` crea en `dist\` una carpeta y un `.zip` para Chromium y otros para Firefox. `verify.ps1` comprueba el código, el manifiesto, los íconos y los paquetes, y debe terminar con 0 fallos.
+`build.ps1` crea en `dist\` una carpeta y un `.zip` para Chromium y otros para Firefox, y borra los `.zip` de versiones anteriores. `verify.ps1` comprueba el código, el manifiesto, los íconos y los paquetes, y debe terminar con 0 fallos.
 
 ## Estructura
 

@@ -8,6 +8,7 @@ param([string]$DistDir)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $DistDir) { $DistDir = Join-Path (Split-Path -Parent $root) 'dist' }
@@ -176,6 +177,31 @@ foreach ($target in 'chromium', 'firefox') {
   if ($extra) { Write-Fail "$target contiene archivos de mas: $(($extra | ForEach-Object Name) -join ', ')" }
   if ($target -eq 'firefox' -and ($dm.background.service_worker -or -not $dm.background.scripts -or -not $dm.browser_specific_settings.gecko.id)) { Write-Fail 'manifiesto de Firefox incorrecto' }
   if ($diff) { Write-Warn "$target desactualizado: $($diff -join ', ')" } else { Write-Ok "$target es identico al codigo actual ($($files.Count) archivos)" }
+}
+
+'Zip para las tiendas'
+$expected = 'chromium', 'firefox' | ForEach-Object { "nodal-$($m.version)-$_.zip" }
+$others = @(Get-ChildItem -LiteralPath $DistDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin $expected })
+if ($others) { Write-Warn "sobran en dist: $(($others | ForEach-Object Name) -join ', ')" }
+foreach ($target in 'chromium', 'firefox') {
+  $name = "nodal-$($m.version)-$target.zip"
+  $dir = Join-Path $DistDir $target
+  if (-not (Test-Path -LiteralPath (Join-Path $DistDir $name))) { Write-Warn "$name sin generar"; continue }
+  $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $DistDir $name))
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try {
+    # Mismos archivos que la carpeta ya comprobada, con manifest.json en la raiz y rutas con "/".
+    $bad = @(foreach ($e in $zip.Entries) {
+      $file = Join-Path $dir $e.FullName
+      $s = $e.Open()
+      try { $hash = [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-', '') } finally { $s.Dispose() }
+      if ($e.FullName.Contains('\') -or -not (Test-Path -LiteralPath $file) -or (Get-FileHash -LiteralPath $file).Hash -ne $hash) { $e.FullName }
+    })
+    $total = @(Get-ChildItem -LiteralPath $dir -Recurse -File -ErrorAction SilentlyContinue).Count
+    if (-not $zip.GetEntry('manifest.json')) { Write-Fail "$name no tiene manifest.json en la raiz" }
+    elseif ($bad -or $zip.Entries.Count -ne $total) { Write-Fail "$name no coincide con dist/$target ($($zip.Entries.Count) de $total archivos) $($bad -join ', ')" }
+    else { Write-Ok "$name coincide con dist/$target ($total archivos)" }
+  } finally { $zip.Dispose(); $sha.Dispose() }
 }
 
 ''

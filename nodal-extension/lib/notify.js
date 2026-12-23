@@ -1,8 +1,9 @@
-// Nodal · Servicio único de notificaciones (toasts en pantalla y avisos de escritorio).
+// Nodal · Servicio único de notificaciones (toasts, tarjeta al terminar y avisos de escritorio).
 //
 // Preferencias en chrome.storage.local → "nodal.notifications":
 //   desktop: { enabled, events: { export, import, apex, errors }, onlyHidden, minSeconds, silent }
 //   toast:   { position, duration, hideRoutine }
+//   finish:  { card }   desktop.minSeconds es el umbral de todos los avisos al terminar
 //
 // Todas las páginas lo usan a través de toast() (reexportado por lib/ui.js) y de
 // notifyDesktop(); el content script del panel lee la misma clave para sus toasts.
@@ -44,6 +45,7 @@ const DEFAULT_NOTIFY = Object.freeze({
     silent: false,
   }),
   toast: Object.freeze({ position: "bottom-right", duration: BASE_DURATION, hideRoutine: false }),
+  finish: Object.freeze({ card: true }),
 });
 
 const bool = (v, d) => (typeof v === "boolean" ? v : d);
@@ -69,6 +71,7 @@ export function normalizeNotify(raw) {
       duration: Number.isFinite(duration) && duration >= 1 && duration <= 30 ? duration : D.toast.duration,
       hideRoutine: bool(t.hideRoutine, D.toast.hideRoutine),
     },
+    finish: { card: bool(r.finish?.card, D.finish.card) },
   };
 }
 
@@ -82,7 +85,6 @@ if (hasStorage) {
   Compat.api.storage.onChanged.addListener((changes, area) => {
     if (area !== "local" || !changes[NOTIFY_KEY]) return;
     prefs = normalizeNotify(changes[NOTIFY_KEY].newValue);
-    if (toastHost) toastHost.className = hostClass();
   });
 }
 
@@ -97,16 +99,30 @@ export async function saveNotifyPrefs(patch) {
     return normalizeNotify({
       desktop: { ...cur.desktop, ...(patch.desktop || {}), events: { ...cur.desktop.events, ...(patch.desktop?.events || {}) } },
       toast: { ...cur.toast, ...(patch.toast || {}) },
+      finish: { ...cur.finish, ...(patch.finish || {}) },
     });
   });
   prefs = next;
-  if (toastHost) toastHost.className = hostClass();
   return next;
 }
 
 // ---------- Toasts ----------
-let toastHost = null;
-const hostClass = () => `toast-host pos-${prefs.toast.position}`;
+const CARD_POSITION = "bottom-right";
+const MAX_CARDS = 3;
+const hosts = new Map(); // esquina → contenedor de sus avisos
+
+function hostAt(position) {
+  let host = hosts.get(position);
+  if (!host?.isConnected) {
+    host = document.createElement("div");
+    host.className = `toast-host pos-${position}`;
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
+    document.body.append(host);
+    hosts.set(position, host);
+  }
+  return host;
+}
 
 /** Duración efectiva: la preferencia del usuario o la del mensaje escalada en proporción. */
 function toastDuration(ms, p = prefs) {
@@ -122,13 +138,6 @@ function toastDuration(ms, p = prefs) {
 export function toast(message, kind = "success", ms, opts = {}) {
   if (typeof document === "undefined") return;
   if (!opts.force && prefs.toast.hideRoutine && kind !== "error") return;
-  if (!toastHost?.isConnected) {
-    toastHost = document.createElement("div");
-    toastHost.setAttribute("role", "status");
-    toastHost.setAttribute("aria-live", "polite");
-    document.body.append(toastHost);
-  }
-  toastHost.className = hostClass();
   const t = document.createElement("div");
   t.className = `toast toast-${kind}`;
   const icon = document.createElement("span");
@@ -139,11 +148,61 @@ export function toast(message, kind = "success", ms, opts = {}) {
   const text = document.createElement("span");
   text.textContent = message;
   t.append(icon, text);
-  toastHost.append(t);
-  setTimeout(() => {
-    t.classList.add("toast-out");
-    setTimeout(() => t.remove(), 250);
-  }, toastDuration(ms));
+  hostAt(prefs.toast.position).append(t);
+  setTimeout(() => t.remove(), toastDuration(ms));
+}
+
+/**
+ * Tarjeta de un proceso terminado, siempre en la esquina inferior derecha. Se cierra sola, pero el
+ * tiempo sólo cuenta con la pestaña a la vista y sin el cursor encima.
+ */
+export function showCard({ ok, title, message, context = "" }) {
+  const card = document.createElement("div");
+  card.className = `finish-card ${ok ? "is-ok" : "is-error"}`;
+  if (!ok) card.setAttribute("role", "alert");
+  const icon = document.createElement("span");
+  icon.className = "finish-icon";
+  icon.innerHTML = globalThis.NodalIcons.svg(ok ? "check" : "x"); // marcado propio (lib/icons.js)
+  const body = document.createElement("div");
+  body.className = "finish-body";
+  for (const [tag, text] of [["b", title], ["span", message], ["small", context]]) {
+    if (!text) continue;
+    const el = document.createElement(tag);
+    el.textContent = text;
+    body.append(el);
+  }
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "finish-close";
+  close.setAttribute("aria-label", "Cerrar el aviso");
+  close.innerHTML = globalThis.NodalIcons.svg("x"); // marcado propio
+  card.append(icon, body, close);
+
+  let timer = null;
+  let over = false;
+  const wait = () => {
+    clearTimeout(timer);
+    if (!document.hidden && !over) timer = setTimeout(remove, toastDuration(ok ? 6000 : 9000));
+  };
+  const remove = () => {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", wait);
+    card.remove();
+  };
+  const hover = (value) => () => {
+    over = value;
+    wait();
+  };
+  card.addEventListener("mouseenter", hover(true));
+  card.addEventListener("mouseleave", hover(false));
+  close.addEventListener("click", remove);
+  document.addEventListener("visibilitychange", wait);
+
+  const host = hostAt(CARD_POSITION);
+  const old = [...host.querySelectorAll(".finish-card")];
+  old.slice(0, Math.max(0, old.length - MAX_CARDS + 1)).forEach((el) => el.querySelector(".finish-close").click());
+  host.append(card);
+  wait();
 }
 
 // ---------- Escritorio ----------
@@ -154,10 +213,11 @@ const isAway = () => typeof document !== "undefined" && (document.hidden || !doc
  * Notificación de escritorio según las preferencias.
  *   event: export | import | apex | errors   ok: false = fallo (usa la categoría "errors")
  *   ms: duración de la operación (umbral mínimo; los fallos no esperan al umbral)
+ *   silent: sin el sonido del sistema (ya ha sonado el de Nodal)
  *   force: la envía siempre (prueba desde Options)
  * Devuelve true si se envió.
  */
-export async function notifyDesktop({ event, ok = true, title, message, context = "", ms = 0, force = false }) {
+export async function notifyDesktop({ event, ok = true, title, message, context = "", ms = 0, silent = false, force = false }) {
   const p = (await getNotifyPrefs()).desktop;
   if (!force) {
     if (!p.enabled) return false;
@@ -172,7 +232,7 @@ export async function notifyDesktop({ event, ok = true, title, message, context 
       title: String(title || "Nodal"),
       message: String(message || ""),
       context: String(context || ""),
-      silent: p.silent,
+      silent: p.silent || silent,
     });
     return true;
   } catch {

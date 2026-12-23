@@ -2,6 +2,7 @@
 // filtro, orden, exportación e Ids. La vista (filtro y orden) es una lista de posiciones de
 // 4 bytes por fila; los valores sólo se leen del almacén cuando hacen falta.
 import { BlockStore, FileSink } from "./block-store.js";
+import { dateFormatter, formatDates } from "./date-format.js";
 import { DelimitedParser, quoteCell } from "./delimited.js";
 import { isRecordId, toId18 } from "./record-id.js";
 import { PartWriter } from "./split-export.js";
@@ -17,7 +18,11 @@ const throwIfAborted = (signal) => {
   if (signal?.aborted) throw new DOMException("Operación cancelada", "AbortError");
 };
 
-const asText = (v) => (v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+/** Texto de una celda. fmt: formato corto de las fechas, o null. */
+const asText = (v, fmt = null) =>
+  v == null ? "" : typeof v === "string" ? (fmt ? fmt(v) : v) : typeof v === "object" ? JSON.stringify(formatDates(v, fmt)) : String(v);
+/** Búsqueda que podría estar en una fecha corta (22/12/2026 11:14) y no en el valor original. */
+const DATE_QUERY = /^[\d/: -]+$/;
 
 /** Texto comparable: sin tildes ni mayúsculas y con los números en orden natural (2 < 10). */
 function sortKey(v) {
@@ -90,8 +95,10 @@ export class QueryTable {
   }
 
   /** Aplica filtro y orden. Una llamada posterior la cancela a través de signal. */
-  async setView({ filter = "", sort = null }, { signal, progress }) {
+  async setView({ filter = "", sort = null, dates = null }, { signal, progress }) {
     const q = filter.trim().toLowerCase();
+    const fmt = DATE_QUERY.test(q) ? dateFormatter(dates) : null;
+    const matches = (v) => v != null && v !== "" && (asText(v).toLowerCase().includes(q) || (!!fmt && typeof v === "string" && fmt(v).includes(q)));
     if (!q && !sort && !this.gone) {
       this.view = null;
       this.sorted = false;
@@ -110,12 +117,12 @@ export class QueryTable {
         throwIfAborted(signal);
         progress({ rows: block.start, size: n, step: "filter" });
         // Si el texto del bloque no contiene la búsqueda, ninguna de sus filas la contiene.
-        if (q && block.text && !block.text.toLowerCase().includes(inJson)) continue;
+        if (q && !fmt && block.text && !block.text.toLowerCase().includes(inJson)) continue;
         const rows = q ? block.rows() : null;
         const len = rows ? rows.length : Math.min(BlockStore.blockRows, n - block.start);
         for (let k = 0; k < len; k++) {
           if (this.gone?.[block.start + k]) continue;
-          if (!q || rows[k].some((v) => v != null && v !== "" && asText(v).toLowerCase().includes(q))) idx[size++] = block.start + k;
+          if (!q || rows[k].some(matches)) idx[size++] = block.start + k;
         }
       }
       idx = idx.slice(0, size);
@@ -235,9 +242,11 @@ export class QueryTable {
   /**
    * format: csv | tsv | json. to: "text" (portapapeles) o "file" (descarga).
    * types: { columna: "number" | "boolean" } para que el JSON de Bulk no lleve todo como texto.
+   * dates: preferencia de formato de las fechas (ver date-format.js).
    */
-  async export({ format, to, types = {} }, { signal, progress }) {
+  async export({ format, to, types = {}, dates = null }, { signal, progress }) {
     const { columns } = this;
+    const fmt = dateFormatter(dates);
     const json = format === "json";
     const sep = format === "tsv" ? "\t" : ",";
     const eol = json ? ",\n" : "\r\n";
@@ -249,6 +258,7 @@ export class QueryTable {
         if (v === "") v = null;
         else if (types[c] === "number" && NUMERIC.test(v)) v = Number(v);
         else if (types[c] === "boolean" && (v === "true" || v === "false")) v = v === "true";
+        else v = formatDates(v, fmt);
         let at = rec;
         for (const part of paths[k].slice(0, -1)) {
           if (!at[part] || typeof at[part] !== "object") at[part] = {};
@@ -258,7 +268,7 @@ export class QueryTable {
       });
       return `  ${JSON.stringify(rec)}`;
     };
-    const map = json ? toObject : (row) => columns.map((_, k) => quoteCell(asText(row[k]), sep)).join(sep);
+    const map = json ? toObject : (row) => columns.map((_, k) => quoteCell(asText(row[k], fmt), sep)).join(sep);
     const sink = to === "file" ? new FileSink(this.id, json ? "application/json" : "text/csv;charset=utf-8") : null;
     const out = [];
     const write = async (text) => (sink ? sink.write(text) : void out.push(text));
@@ -283,9 +293,10 @@ export class QueryTable {
   }
 
   /** Vista actual como CSV repartido en archivos. limits: { rows, bytes, bom } (ver PartWriter). */
-  async exportParts({ limits }, { signal, progress }) {
+  async exportParts({ limits, dates = null }, { signal, progress }) {
     const encoder = new TextEncoder();
-    const line = (cells) => `${cells.map((v) => quoteCell(asText(v), ",")).join(",")}\n`;
+    const fmt = dateFormatter(dates);
+    const line = (cells) => `${cells.map((v) => quoteCell(asText(v, fmt), ",")).join(",")}\n`;
     const map = (row) => line(this.columns.map((_, k) => row[k]));
     const writer = new PartWriter(this.id, limits);
     const parts = [];

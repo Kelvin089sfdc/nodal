@@ -44,11 +44,10 @@
         </div>
       </div>
       <div class="toolbar">
-        <span class="muted qe-hint"><span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> ejecutar · <span class="kbd">Ctrl</span>+<span class="kbd">S</span> guardar · <span class="kbd">Ctrl</span>+<span class="kbd">O</span> scripts · <span class="kbd">Tab</span> indentar</span>
-        <span id="lineCol" class="muted qe-hint"></span>
+        <span id="lineCol" class="muted line-col"></span>
         <span class="spacer"></span>
         <a id="logsLink" class="btn" target="_blank" data-icon="bug">&nbsp;Debug Logs</a>
-        <button id="runBtn" class="btn btn-primary" type="button" data-icon="play">&nbsp;Ejecutar</button>
+        <button id="runBtn" class="btn btn-primary" type="button" title="Ejecutar el código (Ctrl+Enter)" data-icon="play">&nbsp;Ejecutar</button>
       </div>
     </section>
 
@@ -85,7 +84,7 @@
       <div class="json-bar">
         <b id="saveDialogTitle">Guardar script</b>
         <span class="spacer"></span>
-        <button class="btn btn-sm btn-icon" type="button" id="saveDialogClose" aria-label="Cerrar" data-icon="x"></button>
+        <button class="btn btn-sm btn-ghost btn-icon" type="button" id="saveDialogClose" aria-label="Cerrar" data-icon="x"></button>
       </div>
       <div class="ap-form-body">
         <label class="ap-field">
@@ -98,7 +97,7 @@
         </label>
         <p id="saveDialogError" class="ap-form-error" role="alert" hidden></p>
       </div>
-      <div class="ap-form-actions">
+      <div class="dialog-foot">
         <button type="button" class="btn" id="saveDialogCancel">Cancelar</button>
         <button type="submit" class="btn btn-primary" id="saveDialogOk">Guardar</button>
       </div>

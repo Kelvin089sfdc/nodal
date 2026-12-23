@@ -21,9 +21,9 @@
   <main>
     <section class="card qe-card">
       <!-- Precarga inteligente de SOQL (registro / List View / objeto actual) -->
-      <div id="offerBar" class="qe-offer" role="region" aria-label="Precarga de SOQL" hidden>
-        <span data-icon="bolt" class="qe-offer-icon"></span>
-        <span id="offerText" class="qe-offer-text"></span>
+      <div id="offerBar" class="notice" role="region" aria-label="Precarga de SOQL" hidden>
+        <span data-icon="bolt"></span>
+        <span id="offerText"></span>
         <span class="spacer"></span>
         <button id="offerLoad" class="btn btn-sm btn-primary" type="button">Cargar SOQL</button>
         <button id="offerClose" class="btn btn-sm btn-ghost btn-icon" type="button" aria-label="Descartar" data-icon="x"></button>
@@ -70,34 +70,42 @@
         <label class="switch" title="Job asíncrono para volúmenes grandes: cientos de miles o millones de registros con pocas llamadas. Resultado de solo lectura.">
           <input type="checkbox" id="bulk"><span class="slider"></span>Bulk API 2.0
         </label>
-        <span class="muted qe-hint">
-          <span class="kbd" data-mod>Ctrl</span>+<span class="kbd">Enter</span> ejecutar ·
-          <span class="kbd">Ctrl</span>+<span class="kbd">Espacio</span> sugerencias ·
-          <span class="kbd">Esc</span> detener
-        </span>
         <span class="spacer"></span>
-        <button id="soundBtn" class="btn btn-icon qe-sound" type="button" aria-pressed="true" aria-label="Sonido al terminar consultas largas" data-tip="Sonido al terminar: activado" data-icon="bell"></button>
-        <button id="formatBtn" class="btn" type="button" title="Ctrl+Shift+F" data-icon="braces">&nbsp;Format</button>
-        <button id="stopBtn" class="btn btn-danger-outline" type="button" hidden data-icon="stop">&nbsp;Stop</button>
-        <button id="jobBtn" class="btn" type="button" data-icon="layers">&nbsp;Enviar a Jobs</button>
-        <button id="runBtn" class="btn btn-primary" type="button" data-icon="play">&nbsp;Run</button>
+        <button id="helpBtn" class="btn btn-icon" type="button" aria-label="Ayuda y atajos" data-tip="Ayuda y atajos" data-icon="help"></button>
+        <button id="soundBtn" class="btn btn-icon qe-sound" type="button" aria-label="Avisos al terminar una consulta" data-tip="Avisos al terminar" data-icon="bell"></button>
+        <button id="formatBtn" class="btn" type="button" title="Dar formato a la SOQL (Ctrl+Shift+F)" data-icon="braces">&nbsp;Format</button>
+        <button id="stopBtn" class="btn btn-destructive-text" type="button" hidden title="Detener la consulta (Esc)" data-icon="stop">&nbsp;Stop</button>
+        <button id="jobBtn" class="btn" type="button" title="Crear un job de Bulk API 2.0 y seguirlo en Jobs" data-icon="layers">&nbsp;Enviar a Jobs</button>
+        <button id="runBtn" class="btn btn-primary" type="button" title="Ejecutar la consulta (Ctrl+Enter)" data-icon="play">&nbsp;Run</button>
       </div>
-      <div id="jobNote" class="qe-offer" role="status" hidden></div>
+      <div id="jobNote" class="notice" role="status" hidden></div>
+      <div id="bulkBar" class="notice" role="alert" hidden>
+        <span data-icon="info"></span>
+        <span id="bulkText"></span>
+        <span class="spacer"></span>
+        <button id="bulkFix" class="btn btn-sm btn-primary" type="button"></button>
+        <button id="bulkClose" class="btn btn-sm btn-ghost btn-icon" type="button" aria-label="Descartar" data-icon="x"></button>
+      </div>
     </section>
 
     <section class="card results-card">
-      <!-- Cabecera fija de resultados: acciones, filtro, contador, tiempo y cambios pendientes -->
+      <!-- Cabecera fija de resultados: acciones, filtro, contador y tiempo -->
       <div class="qe-res-head" id="resHead">
       <div class="toolbar">
         <h2 class="card-title">Resultados</h2>
         <span id="status" class="badge badge-neutral">Listo</span>
         <span id="summary" class="muted qe-summary"></span>
+        <button id="editHint" class="info-tip" type="button" data-icon="info" hidden></button>
         <span class="spacer"></span>
-        <div class="input-icon">
+        <div class="input-icon results-filter">
           <span data-icon="search"></span>
           <input id="filter" type="search" placeholder="Filtrar resultados…" aria-label="Filtrar resultados">
         </div>
-        <div class="btn-group qe-ids" role="group" aria-label="Copiar IDs">
+        <div class="btn-group" role="group" aria-label="Formato de las fechas">
+          <button id="datesBtn" class="btn btn-sm" type="button" aria-pressed="false" data-icon="calendar"><span>&nbsp;Fechas cortas</span></button>
+          <button id="datesMenu" class="btn btn-icon dt-menu" type="button" aria-label="Elegir el formato de las fechas" title="Elegir el formato de las fechas" data-icon="chevronDown"></button>
+        </div>
+        <div class="btn-group" role="group" aria-label="Copiar IDs">
           <button id="copyIds" class="btn btn-sm" type="button" disabled title="Copiar IDs únicos (sin vacíos) de las filas visibles" data-icon="hash">&nbsp;Copy IDs</button>
           <select id="idFormat" class="qe-select" aria-label="Formato de los IDs" disabled>
             <option value="in">SOQL IN · 'a', 'b'</option>
@@ -117,24 +125,22 @@
           <button id="dlParts" class="btn btn-sm" type="button" hidden disabled title="Descargar el CSV dividido en varios archivos, por filas o por tamaño">CSV en partes…</button>
           <button id="dlJson" class="btn btn-sm" type="button" disabled title="Descargar JSON">JSON</button>
         </div>
-        <button id="deleteBtn" class="btn btn-sm btn-destructive" type="button" hidden disabled data-icon="trash">&nbsp;Delete</button>
+        <button id="deleteBtn" class="btn btn-sm btn-destructive-text" type="button" hidden disabled data-icon="trash">&nbsp;Delete</button>
       </div>
       <div id="job" hidden></div>
       <div id="parts" hidden></div>
-      <div id="editHint" class="qe-edit-hint" hidden></div>
-      <div id="saveBar" class="save-bar qe-save-bar" role="region" aria-label="Cambios pendientes" hidden>
-        <b id="saveCount"></b>
-        <span class="muted">Pendientes de guardar en Salesforce.</span>
-        <span class="spacer"></span>
-        <div class="progress" id="saveProgress" hidden><div></div></div>
-        <button id="discardBtn" class="btn btn-sm" type="button">Descartar</button>
-        <button id="commitBtn" class="btn btn-sm btn-primary" type="button">Guardar cambios</button>
-      </div>
       </div>
       <pre id="error" class="alert-error" hidden></pre>
       <div class="table-wrap" id="tableWrap">
         <table class="grid qe-grid" id="grid"></table>
         <div class="empty-state" id="empty">Ejecuta una consulta para ver resultados.</div>
+      </div>
+      <!-- Pie con los cambios pendientes de guardar en Salesforce -->
+      <div id="saveBar" class="save-bar" role="region" aria-label="Cambios pendientes" hidden>
+        <span id="saveCount" class="save-count"></span>
+        <div class="progress" id="saveProgress" hidden><div></div></div>
+        <button id="discardBtn" class="btn" type="button" title="Descartar los cambios pendientes">Cancelar</button>
+        <button id="commitBtn" class="btn btn-primary" type="button" title="Guardar los cambios en Salesforce">Guardar</button>
       </div>
     </section>
   </main>
@@ -144,9 +150,43 @@
       <b id="jsonDialogTitle"></b>
       <span class="spacer"></span>
       <button class="btn btn-sm" type="button" id="jsonDialogCopy" data-icon="copy">&nbsp;Copiar</button>
-      <button class="btn btn-sm btn-icon" type="button" id="jsonDialogClose" aria-label="Cerrar" data-icon="x"></button>
+      <button class="btn btn-sm btn-ghost btn-icon" type="button" id="jsonDialogClose" aria-label="Cerrar" data-icon="x"></button>
     </div>
     <div id="jsonDialogBody" class="qe-dialog-body"></div>
+  </dialog>
+
+  <dialog id="helpDialog" class="qe-dialog help-dialog" aria-labelledby="helpTitle">
+    <div class="json-bar">
+      <b id="helpTitle">Ayuda de Data Export</b>
+      <span class="spacer"></span>
+      <button class="btn btn-sm btn-ghost btn-icon" type="button" id="helpClose" aria-label="Cerrar" data-icon="x"></button>
+    </div>
+    <div class="qe-dialog-body">
+      <h3>Atajos</h3>
+      <dl class="kv">
+        <dt><span class="kbd" data-mod>Ctrl</span> + <span class="kbd">Enter</span></dt><dd>Ejecutar la consulta</dd>
+        <dt><span class="kbd">Ctrl</span> + <span class="kbd">Espacio</span></dt><dd>Sugerencias de objetos, campos y funciones</dd>
+        <dt><span class="kbd">Esc</span></dt><dd>Detener la consulta en curso</dd>
+        <dt><span class="kbd" data-mod>Ctrl</span> + <span class="kbd">S</span></dt><dd>Guardar la consulta con el nombre escrito</dd>
+        <dt><span class="kbd" data-mod>Ctrl</span> + <span class="kbd">Shift</span> + <span class="kbd">F</span></dt><dd>Dar formato a la SOQL</dd>
+      </dl>
+      <h3>Editar en la tabla</h3>
+      <ul>
+        <li>Doble clic en una celda, o el lápiz que aparece al pasar el cursor.</li>
+        <li><span class="kbd">Enter</span> guarda el valor en la fila, <span class="kbd" data-mod>Ctrl</span> + <span class="kbd">Enter</span> lo aplica a todas las filas visibles y <span class="kbd">Esc</span> lo cancela.</li>
+        <li>Las celdas modificadas quedan en color crema. Nada se envía a Salesforce hasta pulsar <b>Guardar</b> en el pie de la tabla.</li>
+        <li>La consulta debe incluir la columna <code>Id</code>. Los resultados grandes y los de Bulk API 2.0 son de solo lectura.</li>
+      </ul>
+      <h3>Columnas</h3>
+      <ul>
+        <li>Clic en la cabecera para ordenar. Arrastra su borde derecho para cambiar el ancho.</li>
+      </ul>
+      <h3>Fechas cortas</h3>
+      <ul>
+        <li>Muestra, copia y descarga las fechas con hora en el formato elegido en el menú contiguo. El cursor sobre la celda enseña el valor original.</li>
+        <li>El orden y lo que se guarda en Salesforce no cambian. El filtro busca en la fecha corta y en la original.</li>
+      </ul>
+    </div>
   </dialog>
 
   <script src="../lib/icons.js"></script>

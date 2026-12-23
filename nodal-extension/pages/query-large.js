@@ -82,7 +82,7 @@ export class LargeResults {
 
   /** Recalcula la vista en el worker. Devuelve false si se canceló o la sustituyó otra. */
   async applyView(filter, sort) {
-    const res = await this._task("Filtrando…", (opts) => this.data.call("setView", { filter, sort: sort.col ? sort : null }, opts));
+    const res = await this._task("Filtrando…", (opts) => this.data.call("setView", { filter, sort: sort.col ? sort : null, dates: this.owner.dates }, opts));
     if (!res) return false;
     this.visible = res.visible;
     this.pages.invalidate();
@@ -105,14 +105,14 @@ export class LargeResults {
     if (this.visible > COPY_MAX) {
       return toast(`El portapapeles admite hasta ${fmt(COPY_MAX)} filas y hay ${fmt(this.visible)}: usa Descargar o aplica un filtro`, "error", 6000);
     }
-    const res = await this._task("Preparando la copia…", (o) => this.data.call("export", { format: kind, to: "text", types: this._types() }, o));
+    const res = await this._task("Preparando la copia…", (o) => this.data.call("export", { format: kind, to: "text", types: this._types(), dates: this.owner.dates }, o));
     if (!res) return;
     await copyText(res.text);
     toast(`${fmt(res.rows)} filas copiadas ${kind === "tsv" ? "para Excel" : `como ${kind.toUpperCase()}`}`);
   }
 
   async download(kind) {
-    const res = await this._task("Generando el archivo…", (o) => this.data.call("export", { format: kind, to: "file", types: this._types() }, o));
+    const res = await this._task("Generando el archivo…", (o) => this.data.call("export", { format: kind, to: "file", types: this._types(), dates: this.owner.dates }, o));
     if (!res) return toast("Descarga cancelada", "info");
     const name = `${this.owner.objectName || "query"}-${timestamp()}.${kind}`;
     download(name, res.file);
@@ -124,7 +124,7 @@ export class LargeResults {
     const { objectName, parts } = this.owner;
     const choice = await askSplit({ title: `Descargar ${objectName || "resultados"} en partes`, detail: `${fmt(this.visible)} filas` });
     if (!choice) return;
-    const res = await this._task("Generando los archivos…", (o) => this.data.call("exportParts", { limits: splitLimits(choice) }, o));
+    const res = await this._task("Generando los archivos…", (o) => this.data.call("exportParts", { limits: splitLimits(choice), dates: this.owner.dates }, o));
     if (!res) return toast("Descarga cancelada", "info");
     parts.reset();
     for (const p of res.parts) parts.add(partName(objectName, p.number, res.parts.length === 1), p);

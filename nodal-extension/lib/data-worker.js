@@ -10,7 +10,7 @@ const KINDS = { import: ImportJob, query: QueryTable, split: SplitExport };
 const METHODS = {
   import: new Set(["load", "clear", "summary", "rows", "check", "begin", "settle", "nextBatch", "setResults", "nextChunk", "setChunk", "applyBulk", "closeChunk", "export", "okIds", "dispose"]),
   query: new Set(["appendRows", "appendCsv", "setView", "rows", "export", "exportParts", "ids", "applyDeletion", "dispose"]),
-  split: new Set(["start", "add", "finish", "cancel", "dispose"]),
+  split: new Set(["start", "add", "finish", "cancel", "formatDates", "dispose"]),
 };
 const PROGRESS_MS = 100;
 

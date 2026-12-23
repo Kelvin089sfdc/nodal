@@ -4,12 +4,15 @@
 // mismo. Los navegadores no admiten elementos de decenas de millones de píxeles, así que por
 // encima de MAX_PX el alto se comprime: la rueda y el teclado siguen avanzando fila a fila y
 // arrastrar la barra lleva a la posición proporcional.
+//
+// El borde derecho de cada cabecera se arrastra para cambiar el ancho de su columna.
 import { h } from "./ui.js";
 
 const MAX_PX = 8_000_000;
 const OVERSCAN = 12;
 const MEASURE_ROWS = 60;       // filas que se pintan la primera vez para medir las columnas
 const MAX_COL = 460;
+const MIN_COL = 56;
 const SPARE = 1.15;            // holgura: las filas siguientes pueden tener valores algo más largos
 const SETTLE_MS = 160;
 
@@ -23,12 +26,13 @@ export class VirtualTable {
     Object.assign(this, { wrap, grid, peek, ensure, renderRow, onRemove });
     this.count = 0;
     this.columns = 0;
-    this.rowH = 29;
+    this.rowH = 36;
     this.headH = 0;
     this.top = 0;           // posición virtual en píxeles
     this.last = 0;          // último scrollTop procesado
     this.shown = new Map(); // índice → <tr>
     this.frozen = false;    // anchos de columna ya fijados
+    this.widths = [];       // ancho de cada columna, en píxeles
     this.wheelAt = 0;       // último movimiento de rueda o trackpad
     grid.classList.add("vgrid");
     wrap.classList.add("vwrap");
@@ -42,6 +46,9 @@ export class VirtualTable {
       const td = e.target.closest?.("td");
       if (td && !td.title && td.scrollWidth > td.clientWidth + 1) td.title = td.textContent.slice(0, 2000);
     });
+    grid.addEventListener("pointerdown", (e) => this._startResize(e));
+    // Soltar el divisor no cuenta como un clic en la cabecera (ordenaría la columna).
+    grid.addEventListener("click", (e) => e.target.closest?.(".col-resize") && e.stopImmediatePropagation(), true);
     this.observer = new ResizeObserver(() => this._paint());
     this.observer.observe(wrap);
   }
@@ -68,11 +75,10 @@ export class VirtualTable {
     this.count = 0; // setCount() vuelve a llenar la tabla con las columnas nuevas
     this.columns = headRow.cells.length;
     this.frozen = false;
-    this.grid.style.width = "";
-    this.grid.style.tableLayout = "";
+    for (const p of ["width", "minWidth", "tableLayout"]) this.grid.style[p] = "";
     this.above.firstChild.colSpan = this.below.firstChild.colSpan = this.columns;
     const thead = document.createElement("thead");
-    thead.append(headRow);
+    thead.append(this._resizable(headRow));
     this.body.replaceChildren(this.above, this.below);
     this.grid.replaceChildren(thead, this.body);
     this.headH = thead.offsetHeight;
@@ -81,7 +87,45 @@ export class VirtualTable {
 
   /** Sustituye sólo la fila de cabecera (p. ej. el indicador de orden) sin tocar los anchos. */
   replaceHeader(headRow) {
-    this.grid.tHead.replaceChildren(headRow);
+    this.grid.tHead.replaceChildren(this._resizable(headRow));
+  }
+
+  // ======================= Ancho de las columnas =======================
+  /** Añade el divisor a cada cabecera, salvo a la del número de fila. */
+  _resizable(headRow) {
+    for (const th of [...headRow.cells].slice(1)) th.append(h("span", { class: "col-resize" }));
+    return headRow;
+  }
+
+  _startResize(e) {
+    const handle = e.target.closest?.(".col-resize");
+    if (!handle || e.button !== 0 || !this.frozen) return;
+    e.preventDefault();
+    const c = handle.parentElement.cellIndex;
+    const cols = this.grid.querySelector("colgroup").children;
+    // La tabla pudo estirarse hasta el ancho del contenedor: se parte de los anchos reales.
+    this.widths = [...this.grid.tHead.rows[0].cells].map((th) => th.getBoundingClientRect().width);
+    this.widths.forEach((w, i) => (cols[i].style.width = `${w}px`));
+    this.grid.style.minWidth = "0";
+    this._fitGrid();
+    const from = this.widths[c];
+    const x = e.clientX;
+    const move = (ev) => {
+      this.widths[c] = Math.max(MIN_COL, from + ev.clientX - x);
+      cols[c].style.width = `${this.widths[c]}px`;
+      this._fitGrid();
+    };
+    handle.classList.add("is-active");
+    handle.setPointerCapture(e.pointerId);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("lostpointercapture", () => {
+      handle.removeEventListener("pointermove", move);
+      handle.classList.remove("is-active");
+    }, { once: true });
+  }
+
+  _fitGrid() {
+    this.grid.style.width = `${this.widths.reduce((a, b) => a + b, 0)}px`;
   }
 
   setCount(n) {
@@ -122,6 +166,11 @@ export class VirtualTable {
   scrollToTop() {
     this._jump(0);
     this._paint();
+  }
+
+  /** Lleva la fila i al centro de la vista. */
+  scrollToRow(i) {
+    this._jump(Math.min(Math.max(0, this._full - this._view), Math.max(0, i * this.rowH - this._view / 2)));
   }
 
   /** <tr> visible de la fila i, o null. */
@@ -175,7 +224,6 @@ export class VirtualTable {
       tr = h("tr", { class: "vt-wait" }, h("td", { class: "rownum" }, (i + 1).toLocaleString()));
       for (let c = 1; c < this.columns; c++) tr.append(h("td", { class: "null" }, c === 1 ? "…" : ""));
     } else tr = this.renderRow(data, i);
-    if (i % 2) tr.classList.add("alt");
     tr.setAttribute("aria-rowindex", String(i + 2));
     return tr;
   }
@@ -234,13 +282,13 @@ export class VirtualTable {
     const rows = [...this.shown.values()];
     if (rows.some((tr) => tr.classList.contains("vt-wait"))) return;
     this.frozen = true;
-    const widths = [...this.grid.tHead.rows[0].cells].map((c) => Math.min(MAX_COL, Math.ceil(c.getBoundingClientRect().width * SPARE)));
+    const widths = (this.widths = [...this.grid.tHead.rows[0].cells].map((c) => Math.min(MAX_COL, Math.ceil(c.getBoundingClientRect().width * SPARE))));
     // La columna del número de fila deja sitio para el mayor.
     const digits = this.count.toLocaleString().length;
     widths[0] = Math.max(widths[0], digits * 8 + 22);
     this.grid.prepend(h("colgroup", {}, widths.map((w) => h("col", { style: `width:${w}px` }))));
     this.grid.style.tableLayout = "fixed";
-    this.grid.style.width = `${widths.reduce((a, b) => a + b, 0)}px`;
+    this._fitGrid();
     const height = rows[0].getBoundingClientRect().height;
     if (height && Math.abs(height - this.rowH) > 0.01) this.rowH = height;
     this.headH = this.grid.tHead.offsetHeight;

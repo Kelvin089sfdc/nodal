@@ -27,12 +27,12 @@
     .${BADGE} {
       all: initial;
       display: inline-block; box-sizing: border-box; height: 16px; margin: 0 0 0 6px; padding: 0 4px;
-      border: 1px solid #a9c1f5; border-radius: 3px; background: #eff4ff; color: #1d4ed8;
+      border: 1px solid #dddbda; border-radius: 4px; background: #ffffff; color: #0176d3;
       font: 600 10.5px/14px Consolas, Menlo, "Liberation Mono", "Courier New", monospace;
       vertical-align: middle; white-space: nowrap; cursor: copy; user-select: none;
     }
-    .${BADGE}:hover { background: #2563eb; color: #ffffff; border-color: #2563eb; }
-    .${BADGE}.copied { background: #ecfdf8; border-color: #0d9488; color: #0f766e; }
+    .${BADGE}:hover { background: #0176d3; color: #ffffff; border-color: #0176d3; }
+    .${BADGE}.copied { background: #ebf7e6; border-color: #2e844a; color: #2e844a; }
     .${BADGE}.copied::before { content: "✓ "; }
   `.replace(/;/g, " !important;");
 

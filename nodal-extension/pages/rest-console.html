@@ -25,16 +25,15 @@
           <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
         </select>
         <div class="rc-url">
-          <input id="url" type="text" spellcheck="false" autocomplete="off" aria-label="Endpoint"
+          <input id="url" type="text" spellcheck="false" autocomplete="off" aria-label="Endpoint" title="Flecha abajo: sugerencias"
             placeholder="/services/data/v62.0/limits  ·  /tooling/sobjects  ·  /query?q=SELECT+Id+FROM+Account"
             aria-expanded="false" aria-controls="urlDd">
           <div id="urlDd" class="dropdown rc-dd" role="listbox" hidden></div>
         </div>
-        <button id="sendBtn" class="btn btn-primary" type="button" data-icon="play">&nbsp;Enviar</button>
+        <button id="sendBtn" class="btn btn-primary" type="button" title="Enviar la petición (Ctrl+Enter)" data-icon="play">&nbsp;Enviar</button>
       </div>
       <div class="muted rc-hint">
         Las rutas relativas (<code>/limits</code>, <code>/tooling/…</code>) se resuelven contra <code id="basePath">/services/data/v62.0</code>.
-        <span class="kbd">Ctrl</span>+<span class="kbd">Enter</span> envía · <span class="kbd">↓</span> sugerencias
       </div>
 
       <div id="bodyWrap" class="rc-body" hidden>

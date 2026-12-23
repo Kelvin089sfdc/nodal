@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nodal",
   "short_name": "Nodal",
-  "version": "1.3.2",
+  "version": "1.6.0",
   "description": "Panel rápido para admins y developers de Salesforce: Data Export e Import (CSV y Excel), Bulk Jobs, API Names, Apex y más.",
   "minimum_chrome_version": "116",
   "incognito": "split",

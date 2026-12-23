@@ -9,7 +9,9 @@ import {
   $, h, getParams, debounce, toast, setBadge, showError, hideError, copyText, download,
   timestamp, initTopbar, loadOrgInfo, isProductionOrUnknown, productionWarning,
 } from "../lib/ui.js";
-import { notifyDesktop, fmtDuration } from "../lib/notify.js";
+import { fmtDuration } from "../lib/notify.js";
+import { announceFinish } from "../lib/finish-alert.js";
+import { prepareAudio } from "../lib/sound.js";
 import { isAbort, persist, sleep } from "../lib/retry.js";
 import { Dataset, RowPages } from "../lib/dataset.js";
 import { VirtualTable } from "../lib/virtual-table.js";
@@ -331,7 +333,7 @@ function updateActionUi() {
   extIdWrap.hidden = action !== "upsert";
   runBtn.lastChild.textContent = ` Run ${ACTION_LABEL[action]}`;
   runBtn.classList.toggle("btn-primary", action !== "delete");
-  runBtn.classList.toggle("btn-danger", action === "delete");
+  runBtn.classList.toggle("btn-destructive", action === "delete");
   batchEl.disabled = api !== "rest";
   threadsEl.disabled = api === "bulk";
   batchEl.title = api === "rest" ? "" : api === "tooling" ? "Tooling API: un registro por llamada" : "Bulk API 2.0: cargas de hasta 200.000 filas o 50 MB";
@@ -1018,6 +1020,7 @@ function confirmRun(ctx, checked) {
 
 async function run({ onlyFailed = false } = {}) {
   if (state.run || state.loading) return;
+  prepareAudio();
   if (!state.file && dataEl.value !== state.source) {
     await loadText(); // se pulsó Run antes de procesar lo último que se escribió
     if (state.blocking) return toast("Revisa los datos antes de ejecutar", "error");
@@ -1091,7 +1094,7 @@ async function execute(ctx) {
   report(ctx, elapsed, state.counts[STATUS.pending] - pendingBefore);
 }
 
-function report(ctx, elapsed, unsent) {
+async function report(ctx, elapsed, unsent) {
   const ok = state.counts[STATUS.ok];
   const err = state.counts[STATUS.err];
   const unk = state.counts[STATUS.unk];
@@ -1103,24 +1106,25 @@ function report(ctx, elapsed, unsent) {
     toast(unsent > 0 ? "Importación cancelada · Run puede continuar con las filas pendientes" : "Importación cancelada", "info", 5000);
   } else if (ctx.fatal || unk) {
     setBadge(statusEl, "error", `${ctx.fatal ? "Detenido" : "Terminado con dudas"} · ${parts}`);
-    toast(unk ? "Hay filas sin confirmar: comprueba en la org si se procesaron antes de reenviarlas" : "El envío se detuvo: revisa el mensaje de error", "error", 6000);
-    notifyDesktop({ event: "import", ok: false, ms: elapsed, title: `✕ ${what}: ${ctx.fatal ? "envío detenido" : "resultado sin confirmar"}`, message: parts, context: sf.apiHost });
+    const tip = unk ? "Hay filas sin confirmar: comprueba en la org si se procesaron antes de reenviarlas" : "El envío se detuvo: revisa el mensaje de error";
+    const shown = await announceFinish({ event: "import", ok: false, ms: elapsed, title: `${what}: ${ctx.fatal ? "envío detenido" : "resultado sin confirmar"}`, message: `${parts}. ${tip}`, context: sf.apiHost });
+    if (!shown) toast(tip, "error", 6000);
   } else if (!err) {
     setBadge(statusEl, "success", `Completado en ${secs}`);
     const done = plural(ok, "registro procesado", "registros procesados");
-    toast(`${done} correctamente`);
-    notifyDesktop({ event: "import", ms: elapsed, title: `✓ ${what} completado`, message: `${done} en ${fmtDuration(elapsed)}`, context: sf.apiHost });
+    const shown = await announceFinish({ event: "import", ok: true, ms: elapsed, title: `${what} completado`, message: `${done} en ${fmtDuration(elapsed)}`, context: sf.apiHost });
+    if (!shown) toast(`${done} correctamente`);
   } else {
     setBadge(statusEl, "error", `Completado con ${plural(err, "error", "errores")} (${secs})`);
-    toast(`${plural(err, "fila", "filas")} con error · Retry Failed las reenvía`, "error", 5000);
-    notifyDesktop({
+    const shown = await announceFinish({
       event: "import",
       ok: false,
       ms: elapsed,
-      title: `✕ ${what}: ${plural(err, "fila", "filas")} con error`,
-      message: `${plural(ok, "correcto", "correctos")} · ${err.toLocaleString()} con error (${fmtDuration(elapsed)})`,
+      title: `${what}: ${plural(err, "fila", "filas")} con error`,
+      message: `${plural(ok, "correcto", "correctos")} · ${err.toLocaleString()} con error (${fmtDuration(elapsed)}). Retry Failed las reenvía`,
       context: sf.apiHost,
     });
+    if (!shown) toast(`${plural(err, "fila", "filas")} con error · Retry Failed las reenvía`, "error", 5000);
   }
 }
 

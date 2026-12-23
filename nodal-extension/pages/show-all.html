@@ -53,9 +53,9 @@
           </select>
         </div>
         <label class="switch"><input type="checkbox" id="hideEmpty"><span class="slider"></span>Ocultar vacíos</label>
-        <label class="switch"><input type="checkbox" id="onlyEditable"><span class="slider"></span>Solo editables</label>
+        <label class="switch" title="Doble clic en un valor, o el lápiz, para editarlo. Enter confirma y Esc cancela."><input type="checkbox" id="onlyEditable"><span class="slider"></span>Solo editables</label>
         <span class="spacer"></span>
-        <span id="count" class="muted" style="font-size:13px"></span>
+        <span id="count" class="muted"></span>
         <div class="btn-group" role="group" aria-label="Vista">
           <button id="viewTable" class="btn btn-sm active" data-icon="table">&nbsp;Tabla</button>
           <button id="viewJson" class="btn btn-sm" data-icon="braces">&nbsp;JSON</button>
@@ -80,12 +80,10 @@
         <div id="json"></div>
       </div>
 
-      <div class="save-bar" id="saveBar" hidden>
-        <strong id="saveCount"></strong>
-        <span class="muted">Doble clic en un valor para editarlo · Enter confirma · Esc cancela</span>
-        <span class="spacer"></span>
-        <button id="discardBtn" class="btn">Descartar</button>
-        <button id="saveBtn" class="btn btn-primary">Guardar cambios</button>
+      <div class="save-bar" id="saveBar" role="region" aria-label="Cambios pendientes" hidden>
+        <span id="saveCount" class="save-count"></span>
+        <button id="discardBtn" class="btn" type="button" title="Descartar los cambios pendientes">Cancelar</button>
+        <button id="saveBtn" class="btn btn-primary" type="button" title="Guardar los cambios en Salesforce">Guardar</button>
       </div>
     </section>
   </main>

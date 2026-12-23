@@ -5,20 +5,23 @@
 // resultados con ordenación, filtro, edición masiva, Copy IDs y exportación.
 import { SalesforceAPI, soqlString } from "../lib/salesforce-api.js";
 import { $, h, getParams, debounce, toast, setBadge, showError, hideError, flashDone, initTopbar, loadOrgInfo } from "../lib/ui.js";
-import { notifyDesktop, fmtDuration } from "../lib/notify.js";
-import { highlight, formatSoql, suggest, tokenContext, mainObject, isAggregate, bulkCheck } from "../lib/soql.js";
+import { fmtDuration } from "../lib/notify.js";
+import { highlight, formatSoql, suggest, tokenContext, mainObject, isAggregate, bulkCheck, compoundFields } from "../lib/soql.js";
 import { abortError, isAbort, persist } from "../lib/retry.js";
 import { JobProgress } from "../lib/job-progress.js";
 import * as Store from "../lib/query-store.js";
 import { readValue, setValues } from "../lib/storage-safe.js";
 import { ResultsTable } from "./query-results.js";
 import { enhanceSelect } from "../lib/select-menu.js";
-import { bindSoundButton, prepareAudio, playChime, alertTitle } from "../lib/finish-alert.js";
+import { announceFinish } from "../lib/finish-alert.js";
+import { prepareAudio } from "../lib/sound.js";
+import { bindSoundButton } from "../lib/sound-panel.js";
+import { bindPopover } from "../lib/popover.js";
+import { datesPanel, describeDates, getDates, onDatesChange, saveDates } from "../lib/date-prefs.js";
 import { claimNotice, rememberJob } from "../lib/job-store.js";
 import { PartsList, pageRecords } from "../lib/split-download.js";
 
 const Icons = globalThis.NodalIcons;
-const Compat = globalThis.NodalCompat;
 Icons.hydrate();
 
 const TAB_KEY = "nodal.qe.tab"; // sessionStorage: consulta en curso de esta pestaña del navegador
@@ -159,8 +162,8 @@ async function connect() {
 // ======================= Alto de la tabla de resultados =======================
 /**
  * La tabla se desplaza por dentro. Su alto máximo deja la tarjeta de resultados a la
- * medida de la ventana: al bajar la página, la cabecera fija (acciones, filtro,
- * contador y cambios pendientes) queda arriba y la fila de columnas justo debajo.
+ * medida de la ventana: al bajar la página, la cabecera fija (acciones, filtro y
+ * contador) queda arriba, la fila de columnas justo debajo y los cambios pendientes, al pie.
  */
 function bindResultsHeight() {
   const main = document.querySelector("main");
@@ -173,7 +176,7 @@ function bindResultsHeight() {
     wrap.style.maxHeight = `${Math.max(240, Math.floor(free))}px`;
   };
   const ro = new ResizeObserver(() => requestAnimationFrame(fit));
-  [main, $("#resHead"), errorEl].forEach((el) => ro.observe(el));
+  [main, $("#resHead"), $("#saveBar"), errorEl].forEach((el) => ro.observe(el));
   fit();
 }
 
@@ -380,6 +383,7 @@ async function refreshStore() {
 
 // ======================= Editor =======================
 function onEditorChange() {
+  $("#bulkBar").hidden = true;
   hl.innerHTML = highlight(editor.value);
   syncAutoTag();
   const obj = mainObject(editor.value);
@@ -399,6 +403,8 @@ function bindEditor() {
   }, 120));
   scroller.addEventListener("scroll", () => state.ac.open && positionAc());
 
+  for (const el of [toolingEl, bulkEl]) el.addEventListener("change", () => ($("#bulkBar").hidden = true));
+  $("#bulkClose").addEventListener("click", () => ($("#bulkBar").hidden = true));
   toolingEl.addEventListener("change", () => {
     if (toolingEl.checked) queryAllEl.checked = bulkEl.checked = false;
     sf?.describeGlobal(toolingEl.checked).catch(() => {});
@@ -969,11 +975,15 @@ function bindActions() {
     }
   });
   saveNameEl.addEventListener("input", saveDraft);
+  const help = $("#helpDialog");
+  document.querySelectorAll("[data-mod]").forEach((el) => (el.textContent = IS_MAC ? "Cmd" : "Ctrl"));
+  $("#helpBtn").addEventListener("click", () => help.showModal());
+  $("#helpClose").addEventListener("click", () => help.close());
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
       e.preventDefault();
       saveCurrent();
-    } else if (e.key === "Escape" && state.abort) cancelRun();
+    } else if (e.key === "Escape" && state.abort && !document.querySelector("dialog[open]")) cancelRun();
   });
   window.addEventListener("beforeunload", (e) => {
     if (results.hasEdits() || results.deleting || results.saving || state.bulkJob) e.preventDefault();
@@ -1054,6 +1064,34 @@ const keepJob = ({ id, soql, all, columns }) =>
   rememberJob({ id, orgId: sf.orgId, object: mainObject(soql), operation: all ? "queryAll" : "query", soql, columns })
     .catch((e) => toast(`El job ${id} se creó, pero no se pudo guardar en Jobs. ${e.message}`, "error", 6000));
 
+/**
+ * Bulk API 2.0 no admite direcciones, geolocalizaciones ni FIELDS(). Si la consulta los pide, lo
+ * explica antes de crear el job, ofrece cambiarlos por sus campos y devuelve true.
+ * again: qué hacer con la consulta ya cambiada.
+ */
+async function warnCompound(soql, label, again) {
+  $("#bulkBar").hidden = true;
+  const found = await compoundFields(soql, (name) => sf.describe(name));
+  if (!found) return false;
+  const { names } = found;
+  const list = names.length > 4 ? `${names.slice(0, 4).join(", ")} y ${names.length - 4} más` : names.join(", ");
+  if (!found.soql) {
+    showError(errorEl, `Bulk API 2.0 no admite ${list}. Escribe en su lugar los campos uno a uno, o desactiva Bulk API 2.0 y pulsa Run.`);
+    return true;
+  }
+  if (editor.value.trim() !== soql) return true; // se cambió la consulta mientras se comprobaba
+  $("#bulkText").textContent = `Bulk API 2.0 no admite ${list}. Se pueden pedir sus campos por separado.`;
+  const fix = $("#bulkFix");
+  fix.textContent = label;
+  fix.title = found.soql;
+  fix.onclick = () => {
+    replaceRange(found.soql, 0, editor.value.length);
+    again();
+  };
+  $("#bulkBar").hidden = false;
+  return true;
+}
+
 let sending = false;
 const END_TEXT = { JobComplete: "completado, listo para descargar", Failed: "falló", Aborted: "abortado" };
 
@@ -1071,8 +1109,9 @@ async function sendToJobs() {
   sending = jobBtn.disabled = true;
   prepareAudio();
   try {
-    if (!sf && !(await connect())) return;
     const all = queryAllEl.checked;
+    if (!sf && !(await connect())) return;
+    if (await warnCompound(soql, "Cambiar y enviar", sendToJobs)) return;
     const { id } = await sf.bulkQueryCreate(soql, { all });
     await keepJob({ id, soql, all, columns });
     Store.addHistory({ soql, tooling: false, all, bulk: true }).then(refreshStore).catch((e) => toast(`La consulta no se guardó en el historial. ${e.message}`, "error"));
@@ -1082,15 +1121,15 @@ async function sendToJobs() {
     showError(errorEl, e.message);
   } finally {
     sending = jobBtn.disabled = false;
-    }
+  }
 }
 
 function showJobNote(id, soql) {
   const note = $("#jobNote");
   note.dataset.job = id;
   note.replaceChildren(
-    h("span", { class: "qe-offer-icon", "data-icon": "layers" }),
-    h("span", { class: "qe-offer-text" }, `Job ${id} (${mainObject(soql) || "SOQL"}) en marcha en Salesforce. Puedes cerrar esta pestaña.`),
+    h("span", { "data-icon": "layers" }),
+    h("span", { class: "notice-text" }, `Job ${id} (${mainObject(soql) || "SOQL"}) en marcha en Salesforce. Puedes cerrar esta pestaña.`),
     h("span", { class: "spacer" }),
     h("a", { class: "btn btn-sm btn-primary", href: `jobs.html?host=${encodeURIComponent(host)}&job=${id}`, target: "_blank" }, "Ver en Jobs"),
     h("button", { class: "btn btn-sm btn-ghost btn-icon", type: "button", "aria-label": "Descartar", "data-icon": "x", onclick: () => (note.hidden = true) })
@@ -1105,12 +1144,12 @@ async function followJob(id, soql) {
   try {
     const info = await sf.bulkQueryWait(id);
     const note = $("#jobNote");
-    if (note.dataset.job === id) note.querySelector(".qe-offer-text").textContent = `Job ${id} (${mainObject(soql) || "SOQL"}): ${END_TEXT[info.state] || info.state}.`;
+    if (note.dataset.job === id) note.querySelector(".notice-text").textContent = `Job ${id} (${mainObject(soql) || "SOQL"}): ${END_TEXT[info.state] || info.state}.`;
     if (info.state === "Aborted" || !(await claimNotice(id))) return;
     const ok = info.state === "JobComplete";
     const count = Number(info.numberRecordsProcessed) || 0;
-    toast(ok ? `Job ${id} completado: ${count.toLocaleString()} registros listos en Jobs` : `El job ${id} falló: ${info.errorMessage || info.state}`, ok ? "success" : "error", 6000);
-    notifyFinish({ ok, count, ms: performance.now() - t0, soql, error: info.errorMessage });
+    const shown = await notifyFinish({ ok, count, ms: performance.now() - t0, soql, error: info.errorMessage, job: id });
+    if (!shown) toast(ok ? `Job ${id} completado: ${count.toLocaleString()} registros listos en Jobs` : `El job ${id} falló: ${info.errorMessage || info.state}`, ok ? "success" : "error", 6000);
   } catch (e) {
     toast(`Se perdió el contacto con el job ${id}: síguelo en Jobs. ${e.message}`, "error", 6000);
   }
@@ -1151,7 +1190,6 @@ async function run() {
     connecting = false;
     if (!ok) return;
   }
-  if (results.hasEdits() && !confirm("Hay cambios sin guardar en los resultados. ¿Ejecutar de nuevo y descartarlos?")) return;
   closeAc();
   $("#offerBar").hidden = true;
   const tooling = toolingEl.checked;
@@ -1164,6 +1202,15 @@ async function run() {
     setBadge(statusEl, "error", "Error");
     return showError(errorEl, check.problem);
   }
+  if (bulk) {
+    connecting = true;
+    try {
+      if (await warnCompound(soql, "Cambiar y ejecutar", run)) return setBadge(statusEl, "neutral", "Consulta sin ejecutar");
+    } finally {
+      connecting = false;
+    }
+  }
+  if (results.hasEdits() && !confirm("Hay cambios sin guardar en los resultados. ¿Ejecutar de nuevo y descartarlos?")) return;
   state.abort = new AbortController();
   const { signal } = state.abort;
   runBtn.disabled = true;
@@ -1200,30 +1247,37 @@ async function run() {
   }
 }
 
-// ======================= Aviso al terminar consultas largas =======================
-const LONG_QUERY_MS = 5000;
-
-/**
- * Aviso de escritorio según Options › Notificaciones (evento, umbral, pestaña inactiva)
- * y, si la consulta tardó ≥ 5 s o la pestaña está oculta, sonido y título de la pestaña.
- */
-function notifyFinish({ ok, count, ms, soql, error }) {
-  const hidden = document.hidden;
-  const obj = mainObject(soql) || "SOQL";
-  notifyDesktop({
+// ======================= Aviso al terminar =======================
+/** Tarjeta, sonido y notificación del sistema (ver lib/finish-alert.js). job: Id si se envió a Jobs. */
+function notifyFinish({ ok, count, ms, soql, error, job }) {
+  return announceFinish({
     event: "export",
     ok,
     ms,
-    title: ok ? `✓ Consulta de ${obj} completada` : `✕ La consulta de ${obj} falló`,
-    message: ok
-      ? `${count.toLocaleString()} registro${count === 1 ? "" : "s"} en ${fmtDuration(ms)}`
-      : `${String(error || "Error").split("\n")[0]} (tras ${fmtDuration(ms)})`,
-    context: sf?.apiHost || "",
+    title: job ? (ok ? "Job completado" : "El job falló") : ok ? "Consulta completada" : "La consulta falló",
+    message: `${mainObject(soql) || "SOQL"} · ${ok
+      ? `${count.toLocaleString()} registro${count === 1 ? "" : "s"}${job ? " para descargar en Jobs" : ""} en ${fmtDuration(ms)}`
+      : `${String(error || "Error").split("\n")[0]} (tras ${fmtDuration(ms)})`}`,
+    context: [job, sf?.apiHost].filter(Boolean).join(" · "),
+    tabTitle: ok ? `(${count.toLocaleString()}) Query lista` : "Error en la query",
   });
-  if (ms < LONG_QUERY_MS && !hidden) return;
-  playChime(ok);
-  alertTitle(ok ? `✓ (${count.toLocaleString()}) Query lista` : "✕ Error en la query");
 }
 
-bindSoundButton($("#soundBtn"));
+// ======================= Fechas cortas =======================
+/** Botón que activa el formato corto y menú para elegirlo. La tabla sigue la preferencia por su cuenta. */
+function bindDates() {
+  const btn = $("#datesBtn");
+  const render = (p) => {
+    btn.classList.toggle("active", p.short);
+    btn.setAttribute("aria-pressed", String(p.short));
+    btn.title = p.short ? `Fechas en ${describeDates(p)}. Clic para volver al ISO original.` : `Mostrar, copiar y descargar las fechas en ${describeDates({ ...p, short: true })}`;
+  };
+  btn.addEventListener("click", async () => saveDates({ short: btn.getAttribute("aria-pressed") !== "true" }));
+  bindPopover($("#datesMenu"), "Formato de las fechas", datesPanel());
+  onDatesChange(render);
+  getDates().then(render);
+}
+
+bindDates();
+bindSoundButton($("#soundBtn"), host);
 init();

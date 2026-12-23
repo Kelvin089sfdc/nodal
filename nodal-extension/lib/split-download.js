@@ -2,6 +2,7 @@
 // paginada de un query job y lista de los archivos generados. La usan Jobs y Data Export.
 import { h } from "./ui.js";
 import { Dataset } from "./dataset.js";
+import { describeDates, getDates } from "./date-prefs.js";
 import { abortError, persist } from "./retry.js";
 import { SPLITS, getSplit, saveSplit } from "./job-store.js";
 
@@ -31,7 +32,7 @@ export const partName = (object, number, single) =>
 
 /** Pregunta cómo dividir el archivo. Devuelve { split, bom } o null si se cancela. */
 export async function askSplit({ title, detail }) {
-  const saved = await getSplit();
+  const [saved, dates] = await Promise.all([getSplit(), getDates()]);
   const select = h("select", { id: "splitMode" }, SPLITS.map((s) => h("option", { value: s.id }, s.label)));
   select.value = saved.split;
   const bom = h("input", { type: "checkbox", id: "splitBom" });
@@ -43,8 +44,9 @@ export async function askSplit({ title, detail }) {
       detail ? h("p", { class: "muted" }, detail) : null,
       h("label", { class: "field" }, h("span", {}, "División del archivo"), select),
       h("label", { class: "switch" }, bom, h("span", { class: "slider" }), "UTF-8 con BOM (acentos correctos al abrirlo en Excel)"),
+      dates.short ? h("p", { class: "muted sp-note" }, `Fechas en formato corto: ${describeDates(dates)}. Se cambia en Data Export o en Options.`) : null,
       h("p", { class: "muted sp-note" }, "Cada parte repite la fila de encabezados. Con varias partes, el navegador puede pedir permiso para descargar varios archivos."),
-      h("div", { class: "sp-buttons" }, h("button", { class: "btn", type: "submit", value: "" }, "Cancelar"), go)));
+      h("div", { class: "dialog-foot" }, h("button", { class: "btn", type: "submit", value: "" }, "Cancelar"), go)));
   document.body.append(dialog);
   globalThis.NodalIcons.hydrate(dialog);
   // Se espera a "close" y no a "submit": quitar el formulario antes de que el navegador termine
@@ -104,6 +106,18 @@ export class PartsList {
   }
 }
 
+/** CSV de los resultados de un job de ingesta con las fechas en el formato elegido. */
+export async function withDates(buffer) {
+  const dates = await getDates();
+  if (!dates.short) return buffer;
+  const data = new Dataset("split");
+  try {
+    return (await data.call("formatDates", { buffer, dates }, { transfer: [buffer] })).file;
+  } finally {
+    data.dispose();
+  }
+}
+
 /**
  * Descarga los resultados de un query job por lotes (Sforce-Locator y maxRecords) y los reparte
  * en archivos. En memoria nunca hay más de dos lotes: el que se escribe y el que llega.
@@ -124,7 +138,7 @@ export async function downloadJobResults(sf, job, choice, { signal, parts, onPro
   };
   const onRetry = (e) => onProgress({ note: `Sin respuesta de Salesforce, reintentando… (${e.message.split("\n")[0]})` });
   try {
-    await data.call("start", splitLimits(choice));
+    await data.call("start", { ...splitLimits(choice), dates: await getDates() });
     let locator = null;
     let received = 0;
     do {

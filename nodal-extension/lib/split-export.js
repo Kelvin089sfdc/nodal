@@ -4,6 +4,7 @@
 // registro (un salto de línea fuera de comillas) y copia los tramos al archivo de la parte
 // actual. En memoria sólo está el lote que se acaba de descargar; las partes van al disco.
 import { FileSink } from "./block-store.js";
+import { dateFormatter, formatCsvDates } from "./date-format.js";
 
 const QUOTE = 34;
 const LF = 10;
@@ -107,11 +108,18 @@ export class SplitExport {
   constructor(id) {
     this.id = id;
     this.writer = null;
+    this.format = null; // formato corto de las fechas
   }
 
-  async start(options) {
+  async start({ dates, ...options }) {
     await this.writer?.cancel();
+    this.format = dateFormatter(dates);
     this.writer = new PartWriter(this.id, options);
+  }
+
+  /** CSV completo (resultados de un job de ingesta) con las fechas formateadas. */
+  async formatDates({ buffer, dates }) {
+    return { file: new Blob([formatCsvDates(new Uint8Array(buffer), dateFormatter(dates))]) };
   }
 
   _state(parts) {
@@ -120,7 +128,7 @@ export class SplitExport {
 
   async add({ buffer }, { signal }) {
     if (signal?.aborted) throw new DOMException("Operación cancelada", "AbortError");
-    return this._state(await this.writer.append(new Uint8Array(buffer), { header: true }));
+    return this._state(await this.writer.append(formatCsvDates(new Uint8Array(buffer), this.format), { header: true }));
   }
 
   async finish() {

@@ -33,9 +33,9 @@ export function openDeleteDialog({ sf, sobject, tooling = false, ids, totalRows,
 
     const titleId = `qeDelTitle${Date.now()}`;
     const title = h("b", { id: titleId }, "Eliminar registros");
-    const closeBtn = h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Cerrar", "data-icon": "x" });
+    const closeBtn = h("button", { class: "btn btn-sm btn-ghost btn-icon", type: "button", "aria-label": "Cerrar", "data-icon": "x" });
     const body = h("div", { class: "qe-del-body" });
-    const actions = h("div", { class: "qe-del-actions" });
+    const actions = h("div", { class: "dialog-foot" });
     const dialog = h("dialog", { class: "qe-dialog qe-del-dialog", "aria-labelledby": titleId },
       h("div", { class: "json-bar" }, h("span", { class: "qe-del-head-icon", "data-icon": "trash" }), title, h("span", { class: "spacer" }), closeBtn),
       body,
@@ -85,7 +85,7 @@ export function openDeleteDialog({ sf, sobject, tooling = false, ids, totalRows,
 
       const needType = n > TYPE_FROM;
       const input = needType ? h("input", { type: "text", class: "qe-del-input", autocomplete: "off", spellcheck: "false", placeholder: sobject, "aria-label": `Escribe ${sobject} para confirmar` }) : null;
-      const confirmBtn = h("button", { class: "btn btn-destructive-solid", type: "button", "data-icon": "trash", disabled: needType }, "\u00a0Confirmar eliminación");
+      const confirmBtn = h("button", { class: "btn btn-destructive", type: "button", "data-icon": "trash", disabled: needType }, "\u00a0Confirmar eliminación");
       const cancelBtn = h("button", { class: "btn", type: "button" }, "Cancelar");
       const ready = () => !needType || input.value.trim().toLowerCase() === sobject.toLowerCase();
       input?.addEventListener("input", () => {
