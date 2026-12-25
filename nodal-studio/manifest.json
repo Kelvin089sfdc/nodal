@@ -1,0 +1,84 @@
+{
+  "manifest_version": 3,
+  "name": "Nodal Studio",
+  "short_name": "Nodal Studio",
+  "version": "1.7.0",
+  "description": "Panel rápido para admins y developers de Salesforce: Data Export e Import (CSV y Excel), Bulk Jobs, API Names, Apex y más.",
+  "minimum_chrome_version": "128",
+  "incognito": "split",
+  "permissions": ["cookies", "storage", "unlimitedStorage", "notifications"],
+  "host_permissions": [
+    "https://*.salesforce.com/*",
+    "https://*.force.com/*",
+    "https://*.cloudforce.com/*",
+    "https://*.salesforce-setup.com/*",
+    "https://*.salesforce.mil/*",
+    "https://*.sfcrmproducts.cn/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.salesforce.com/*",
+        "https://*.force.com/*",
+        "https://*.cloudforce.com/*",
+        "https://*.salesforce-setup.com/*",
+        "https://*.salesforce.mil/*",
+        "https://*.sfcrmproducts.cn/*"
+      ],
+      "exclude_matches": [
+        "https://help.salesforce.com/*",
+        "https://trailhead.salesforce.com/*",
+        "https://developer.salesforce.com/*",
+        "https://www.salesforce.com/*",
+        "https://login.salesforce.com/*",
+        "https://test.salesforce.com/*",
+        "https://appexchange.salesforce.com/*",
+        "https://*.vf.force.com/*"
+      ],
+      "js": ["lib/browser-compat.js", "lib/appearance.js", "lib/icons.js", "content/api-names.js", "content/content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/nodal-studio.svg", "lib/theme.css", "lib/themes.css"],
+      "matches": [
+        "https://*.salesforce.com/*",
+        "https://*.force.com/*",
+        "https://*.cloudforce.com/*",
+        "https://*.salesforce-setup.com/*",
+        "https://*.salesforce.mil/*",
+        "https://*.sfcrmproducts.cn/*"
+      ]
+    }
+  ],
+  "options_ui": {
+    "page": "pages/options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-panel": {
+      "description": "Mostrar u ocultar el panel de Nodal Studio"
+    }
+  },
+  "action": {
+    "default_title": "Nodal Studio",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

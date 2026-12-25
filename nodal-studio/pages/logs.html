@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Debug Logs · Nodal Studio</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=3">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <script src="../lib/appearance.js"></script>
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body class="tool-page">
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-studio.svg" alt=""><span class="brand">Nodal Studio</span><span class="sep"></span>
+    <h1>Debug Logs</h1>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="toolbar">
+        <span id="traceBadge" class="badge badge-neutral">Trace Flag: comprobando…</span>
+        <select id="traceMinutes" aria-label="Duración del Trace Flag">
+          <option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">1 h</option><option value="240">4 h</option>
+        </select>
+        <button id="traceBtn" class="btn btn-success" type="button" data-icon="bug">&nbsp;Activar Trace Flag</button>
+        <span class="spacer"></span>
+        <label class="switch" title="Muestra sólo los logs generados por tu usuario"><input type="checkbox" id="onlyMine" checked><span class="slider"></span>Sólo mis logs</label>
+        <label class="switch" title="Recarga la lista cada 10 segundos"><input type="checkbox" id="autoRefresh"><span class="slider"></span>Auto (10 s)</label>
+        <button id="refreshBtn" class="btn" type="button" data-icon="refresh">&nbsp;Recargar</button>
+      </div>
+      <pre id="error" class="alert-error" hidden></pre>
+    </section>
+
+    <div class="lg-layout">
+      <section class="card lg-list">
+        <div class="toolbar">
+          <div class="input-icon lg-search">
+            <span data-icon="search"></span>
+            <input id="listSearch" type="search" placeholder="Filtrar por operación, usuario, estado…" aria-label="Filtrar logs">
+          </div>
+          <span id="listCount" class="muted rc-meta"></span>
+          <span class="spacer"></span>
+          <button id="deleteSel" class="btn btn-sm btn-destructive-text" type="button" disabled data-icon="trash">&nbsp;Borrar selección</button>
+          <button id="deleteAll" class="btn btn-sm btn-destructive-text" type="button" disabled>Borrar todos</button>
+        </div>
+        <div class="table-wrap">
+          <table class="grid lg-table" id="list"></table>
+          <div class="empty-state" id="listEmpty">Cargando logs…</div>
+        </div>
+      </section>
+
+      <section class="card lg-viewer">
+        <div class="toolbar">
+          <h2 class="card-title" id="logTitle">Selecciona un log</h2>
+          <span id="logMeta" class="muted rc-meta"></span>
+          <span class="spacer"></span>
+          <a id="openSf" class="btn btn-sm" target="_blank" rel="noopener" hidden data-icon="external">&nbsp;Salesforce</a>
+          <button id="copyLog" class="btn btn-sm" type="button" disabled data-icon="copy">&nbsp;Copiar</button>
+          <button id="dlLog" class="btn btn-sm" type="button" disabled data-icon="download">&nbsp;Descargar</button>
+        </div>
+        <div id="limits" class="ap-limits" hidden></div>
+        <div class="toolbar" id="logBar" hidden>
+          <div class="btn-group" id="logFilters" role="group" aria-label="Filtro del log"></div>
+          <div class="input-icon">
+            <span data-icon="search"></span>
+            <input id="logSearch" type="search" placeholder="Buscar en el log…" aria-label="Buscar en el log">
+          </div>
+          <span id="logCount" class="muted rc-meta"></span>
+        </div>
+        <div class="table-wrap log-wrap">
+          <div id="log" class="log-view"></div>
+          <div class="empty-state" id="logEmpty">Haz clic en un log de la lista para verlo aquí. Usa los filtros de un clic para ver sólo <code>USER_DEBUG</code> o los errores.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="logs.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Org Limits · Nodal Studio</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=3">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <script src="../lib/appearance.js"></script>
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body class="tool-page">
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-studio.svg" alt=""><span class="brand">Nodal Studio</span><span class="sep"></span>
+    <h1>Org Limits</h1>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="toolbar">
+        <h2 class="card-title">Límites principales</h2>
+        <span id="orgInfo" class="muted rc-meta"></span>
+        <span class="spacer"></span>
+        <span id="updated" class="muted rc-meta"></span>
+        <button id="refreshBtn" class="btn" type="button" data-icon="refresh">&nbsp;Actualizar</button>
+      </div>
+      <pre id="error" class="alert-error" hidden></pre>
+      <div id="keyLimits" class="lm-cards"></div>
+    </section>
+
+    <section class="card results-card">
+      <div class="toolbar">
+        <h2 class="card-title">Todos los límites</h2>
+        <div class="input-icon">
+          <span data-icon="search"></span>
+          <input id="search" type="search" placeholder="Filtrar límites…" aria-label="Filtrar límites">
+        </div>
+        <label class="switch"><input type="checkbox" id="onlyUsed"><span class="slider"></span>Sólo con consumo</label>
+        <span id="count" class="muted rc-meta"></span>
+        <span class="spacer"></span>
+        <button id="copyBtn" class="btn btn-sm" type="button" data-icon="copy">&nbsp;Copiar tabla</button>
+      </div>
+      <div class="table-wrap">
+        <table class="grid lm-table" id="table"></table>
+      </div>
+    </section>
+  </main>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="limits.js"></script>
+</body>
+</html>

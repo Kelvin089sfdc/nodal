@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Anonymous Apex · Nodal Studio</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon16.png?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon32.png?v=3">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <link rel="stylesheet" href="../lib/editor-font.css">
+  <script src="../lib/appearance.js"></script>
+  <script src="../lib/theme-mode.js"></script>
+</head>
+<body class="tool-page">
+  <header class="topbar">
+    <img class="logo" src="../icons/nodal-studio.svg" alt=""><span class="brand">Nodal Studio</span><span class="sep"></span>
+    <h1>Anonymous Apex</h1>
+    <span class="org-pill" id="orgHost">Conectando…</span>
+    <span id="envBadge" hidden></span>
+    <span class="spacer"></span>
+    <nav id="nav"></nav>
+  </header>
+
+  <main>
+    <section class="card qe-card">
+      <div class="toolbar ap-bar">
+        <button id="scriptsBtn" class="btn" type="button" aria-haspopup="dialog" aria-controls="scriptsDrawer" title="Saved Scripts y ejecuciones recientes (Ctrl+O)" data-icon="folder">&nbsp;Scripts</button>
+        <span id="scriptState" class="ap-state" aria-live="polite"></span>
+        <span class="spacer"></span>
+        <div class="btn-group" role="group" aria-label="Guardar script">
+          <button id="saveBtn" class="btn" type="button" title="Guardar (Ctrl+S)" data-icon="save">&nbsp;Guardar</button>
+          <button id="saveAsBtn" class="btn" type="button" title="Guardar como script nuevo (Ctrl+Shift+S)">Guardar como…</button>
+        </div>
+        <label class="field-inline">Nivel Apex
+          <select id="logLevel" aria-label="Nivel de log de Apex">
+            <option>Finest</option><option>Finer</option><option>Fine</option><option selected>Debug</option><option>Info</option><option>Warn</option><option>Error</option>
+          </select>
+        </label>
+      </div>
+      <div class="qe-editor">
+        <div class="qe-scroll" id="editorScroll">
+          <div class="qe-inner">
+            <pre class="qe-layer qe-highlight" id="highlight" aria-hidden="true"></pre>
+            <textarea class="qe-layer" id="editor" spellcheck="false" autocomplete="off" aria-label="Código Apex"
+              placeholder="System.debug([SELECT Id, Name FROM Account LIMIT 5]);"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <span id="lineCol" class="muted line-col"></span>
+        <span class="spacer"></span>
+        <a id="logsLink" class="btn" target="_blank" data-icon="bug">&nbsp;Debug Logs</a>
+        <button id="runBtn" class="btn btn-primary" type="button" title="Ejecutar el código (Ctrl+Enter)" data-icon="play">&nbsp;Ejecutar</button>
+      </div>
+    </section>
+
+    <section class="card results-card">
+      <div class="toolbar">
+        <h2 class="card-title">Resultado</h2>
+        <span id="compileBadge" class="badge badge-neutral">Sin ejecutar</span>
+        <span id="execBadge" class="badge badge-neutral" hidden></span>
+        <span id="meta" class="muted rc-meta"></span>
+      </div>
+      <pre id="error" class="alert-error" hidden></pre>
+      <div id="limits" class="ap-limits" hidden></div>
+      <div class="toolbar" id="logBar" hidden>
+        <div class="btn-group" id="logFilters" role="group" aria-label="Filtro del log"></div>
+        <div class="input-icon">
+          <span data-icon="search"></span>
+          <input id="logSearch" type="search" placeholder="Buscar en el log…" aria-label="Buscar en el log">
+        </div>
+        <span id="logCount" class="muted rc-meta"></span>
+        <span class="spacer"></span>
+        <button id="copyLog" class="btn btn-sm" type="button" data-icon="copy">&nbsp;Copiar log</button>
+        <button id="dlLog" class="btn btn-sm" type="button" data-icon="download">&nbsp;Descargar</button>
+      </div>
+      <div class="table-wrap log-wrap">
+        <div id="log" class="log-view"></div>
+        <div class="empty-state" id="empty">Ejecuta el código para ver el resultado de compilación, la salida <code>USER_DEBUG</code> y los límites consumidos.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Guardar / guardar como / renombrar -->
+  <dialog id="saveDialog" class="qe-dialog ap-save-dialog" aria-labelledby="saveDialogTitle">
+    <form id="saveForm" class="ap-form" novalidate>
+      <div class="json-bar">
+        <b id="saveDialogTitle">Guardar script</b>
+        <span class="spacer"></span>
+        <button class="btn btn-sm btn-ghost btn-icon" type="button" id="saveDialogClose" aria-label="Cerrar" data-icon="x"></button>
+      </div>
+      <div class="ap-form-body">
+        <label class="ap-field">
+          <span>Nombre del script <b class="ap-req" aria-hidden="true">*</b></span>
+          <input id="scriptNameInput" type="text" maxlength="80" required autocomplete="off" placeholder="Ej. Recalcular cuotas de ventas">
+        </label>
+        <label class="ap-field">
+          <span>Etiqueta o descripción corta <small class="muted">· opcional, hasta 24 caracteres</small></span>
+          <input id="scriptLabelInput" type="text" maxlength="24" autocomplete="off" placeholder="Ej. limpieza, QA, datos">
+        </label>
+        <p id="saveDialogError" class="ap-form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn" id="saveDialogCancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveDialogOk">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Saved Scripts y ejecuciones recientes -->
+  <dialog id="scriptsDrawer" class="ap-drawer" aria-labelledby="drawerTitle">
+    <div class="ap-drawer-head">
+      <span data-icon="folder" class="ap-drawer-icon"></span>
+      <b id="drawerTitle">Scripts de Apex</b>
+      <span class="spacer"></span>
+      <button class="btn btn-sm btn-ghost btn-icon" type="button" id="drawerClose" aria-label="Cerrar" data-icon="x"></button>
+    </div>
+    <div class="ap-tabs" role="tablist" aria-label="Tipo de script">
+      <button class="ap-tab" id="tabSaved" type="button" role="tab" aria-selected="true">Guardados <span class="ap-count" id="savedCount">0</span></button>
+      <button class="ap-tab" id="tabRecent" type="button" role="tab" aria-selected="false">Recientes <span class="ap-count" id="recentCount">0</span></button>
+    </div>
+    <div class="input-icon ap-drawer-search">
+      <span data-icon="search"></span>
+      <input id="scriptSearch" type="search" autocomplete="off" placeholder="Buscar por nombre, etiqueta o código…" aria-label="Buscar scripts">
+    </div>
+    <div id="scriptList" class="ap-list" role="list"></div>
+    <div id="drawerFoot" class="ap-drawer-foot"></div>
+  </dialog>
+
+  <script src="../lib/icons.js"></script>
+  <script type="module" src="apex.js"></script>
+</body>
+</html>

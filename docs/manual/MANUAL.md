@@ -1,8 +1,8 @@
-# Manual de usuario de Nodal
+# Manual de usuario de Nodal Studio
 
-Guía para admins y developers de Salesforce · Versión 1.6.1
+Guía para admins y developers de Salesforce · Versión 1.7.0
 
-[Descargar en PDF](Nodal-v1.6.1-Manual.pdf)
+Las capturas y el [PDF](Nodal-v1.6.1-Manual.pdf) son de la versión 1.6.1, cuando la extensión se llamaba «Nodal Studio»: las opciones son las mismas, con el diseño anterior.
 
 ## Contenido
 
@@ -25,19 +25,19 @@ Todas las imágenes usan una org de demostración con datos ficticios.
 
 ## 1. Introducción y primeros pasos
 
-### Qué es Nodal
+### Qué es Nodal Studio
 
-Nodal es una extensión de navegador que añade un panel lateral a Salesforce. Con ella puedes consultar, exportar, importar y depurar los datos y metadatos de la org que ya tienes abierta.
+Nodal Studio es una extensión de navegador que añade un panel lateral a Salesforce. Con ella puedes consultar, exportar, importar y depurar los datos y metadatos de la org que ya tienes abierta.
 
 - Usa tu sesión de Salesforce. No pide contraseña y no necesita una Connected App.
-- Trabaja con tus permisos: si no puedes ver o editar un campo en Salesforce, tampoco puedes hacerlo en Nodal.
+- Trabaja con tus permisos: si no puedes ver o editar un campo en Salesforce, tampoco puedes hacerlo en Nodal Studio.
 - No envía datos a ningún servidor propio. Las consultas, los scripts y las preferencias se guardan en tu navegador.
 
 ### Compatibilidad
 
 | Navegador | Versión mínima | Estado |
 |---|---|---|
-| Chrome, Edge, Brave, Opera | Chromium 116 | Compatible. El paquete se ha probado en Chrome y Edge |
+| Chrome, Edge, Brave, Opera | Chromium 128 | Compatible. El paquete se ha probado en Chrome y Edge |
 | Firefox | 128 | Experimental: el paquete se genera, pero todavía no se ha probado en Firefox |
 
 ### Instalar desde la Chrome Web Store
@@ -50,7 +50,7 @@ Disponible cuando Google apruebe la publicación. La ficha no aparece en las bú
 
 ### Instalar en modo desarrollador
 
-1. Descarga `nodal-1.6.1-chromium.zip` de la sección **Releases** del repositorio y descomprímelo en una carpeta fija.
+1. Descarga `nodal-studio-1.7.0-chromium.zip` de la sección **Releases** del repositorio y descomprímelo en una carpeta fija.
 2. Abre `chrome://extensions` (o `edge://extensions`, `brave://extensions`, `opera://extensions`).
 3. Activa **Modo de desarrollador**.
 4. Pulsa **Cargar descomprimida** y elige la carpeta que contiene `manifest.json`.
@@ -62,7 +62,7 @@ No borres ni muevas la carpeta: el navegador carga la extensión desde ella. Est
 
 ### Cómo detecta tu sesión
 
-Nodal lee la cookie de sesión (`sid`) de la org que tienes delante y encuentra su dominio de API. No tienes que configurar nada.
+Nodal Studio lee la cookie de sesión (`sid`) de la org que tienes delante y encuentra su dominio de API. No tienes que configurar nada.
 
 | Página abierta | Dominio de API que usa |
 |---|---|
@@ -75,21 +75,25 @@ Nodal lee la cookie de sesión (`sid`) de la org que tienes delante y encuentra 
 - El panel no aparece en las páginas de inicio de sesión, Help, Trailhead, AppExchange ni dentro de páginas Visualforce.
 - La cookie solo se envía al dominio de tu propia org y nunca se guarda.
 
-### Modo claro y oscuro
+### Tema, escala y fuente del editor
 
-Abre **Options › Panel › Apariencia** y elige **Automático (según el sistema)**, claro u oscuro. El cambio se aplica al panel y a todas las páginas de Nodal.
+En **Options › Panel** puedes cambiar el aspecto del panel y de todas las páginas. Los cambios se aplican al instante en las pestañas abiertas.
+
+- **Tema**: **Automático** alterna Tokyo Night y Tokyo Light según el sistema. También puedes fijar uno oscuro (Tokyo Night, Dracula, One Dark Pro, Catppuccin Mocha, GitHub Dark, Monokai Pro) o claro (Tokyo Light, GitHub Light, Catppuccin Latte).
+- **Escala de la interfaz**: del 75 al 150 %. Empieza en 110 % y el botón **Restablecer (110 %)** vuelve a ese tamaño.
+- **Fuente del editor (Query / Apex)**: JetBrains Mono, Fira Code, Cascadia Code o la monoespaciada del sistema. Solo cambia el editor de consultas de Data Export y el de código de Anonymous Apex; las tablas y el resto de la interfaz no cambian.
 
 ### Diseño de las páginas
 
 Cada herramienta se abre en su propia pestaña del navegador. La barra superior muestra el nombre de la org, una insignia con el entorno (**Developer**, **Sandbox** o **Producción**) y los enlaces a las demás herramientas: **Export, Import, Jobs, REST, Apex, Logs, Schema, Limits** y **Options**.
 
-Mira la insignia antes de modificar datos. Si no aparece, Nodal no ha podido comprobar el entorno y trata la org como Producción.
+Mira la insignia antes de modificar datos. Si no aparece, Nodal Studio no ha podido comprobar el entorno y trata la org como Producción.
 
 ## 2. Panel lateral
 
 **Para qué sirve.** Reconoce el objeto o registro que estás viendo y te da acceso a las herramientas sin salir de la página.
 
-**Cómo abrirlo.** Pulsa la pestaña con la flecha azul del borde derecho, el icono de Nodal del navegador o `Ctrl+Alt+I` (`Ctrl+Option+I` en macOS).
+**Cómo abrirlo.** Pulsa la pestaña con la flecha azul del borde derecho, el icono de Nodal Studio del navegador o `Ctrl+Alt+I` (`Ctrl+Option+I` en macOS).
 
 ![Panel lateral con el contexto de una cuenta](img/panel-objects.png)
 *[CAPTURA: panel-objects.png] · 1280 × 800 px*
@@ -136,7 +140,7 @@ Para buscar, escribe el nombre de un objeto, su API Name, un prefijo como `001` 
 
 | Qué ves | Qué hacer |
 |---|---|
-| No aparece la pestaña lateral | Recarga la página de Salesforce. Si acabas de instalar o actualizar Nodal, es necesario |
+| No aparece la pestaña lateral | Recarga la página de Salesforce. Si acabas de instalar o actualizar Nodal Studio, es necesario |
 | No se reconoce el prefijo del Id | El objeto no existe en esta org o no tienes acceso |
 | **Login As** desactivado | Es tu propio usuario o está inactivo. La opción también requiere permiso de administrador |
 
@@ -159,7 +163,7 @@ Para buscar, escribe el nombre de un objeto, su API Name, un prefijo como `001` 
 ### Atajos y consejos
 
 - Atajo `P` desde la pestaña Objects, con el cursor fuera del buscador.
-- Al navegar por el registro, Nodal anota también los campos que se cargan después.
+- Al navegar por el registro, Nodal Studio anota también los campos que se cargan después.
 
 ### Errores comunes
 
@@ -192,7 +196,7 @@ Para buscar, escribe el nombre de un objeto, su API Name, un prefijo como `001` 
 3. Repite con otros campos si lo necesitas.
 4. Pulsa **Guardar** en el pie. Solo entonces se envían los cambios a Salesforce.
 
-En Producción, Nodal pide confirmación antes de guardar.
+En Producción, Nodal Studio pide confirmación antes de guardar.
 
 **Ver el JSON.** Pulsa **JSON** para la vista en árbol, con **Expandir todo**, **Colapsar todo** y **Copiar JSON**.
 
@@ -221,7 +225,7 @@ En Producción, Nodal pide confirmación antes de guardar.
 
 **Para qué sirve.** Ejecuta consultas SOQL y permite copiar, descargar, editar o eliminar los resultados.
 
-**Cómo abrirlo.** Pulsa **Export** en el panel. Si lo abres desde un registro, una vista de lista o un objeto, Nodal ofrece **Cargar SOQL** con una consulta preparada.
+**Cómo abrirlo.** Pulsa **Export** en el panel. Si lo abres desde un registro, una vista de lista o un objeto, Nodal Studio ofrece **Cargar SOQL** con una consulta preparada.
 
 ![Data Export con fechas cortas](img/data-export-fechas-cortas.png)
 *[CAPTURA: data-export-fechas-cortas.png] · 1280 × 800 px*
@@ -247,7 +251,7 @@ Hay una consulta por cada pestaña del navegador, sin pestañas internas. Para t
 
 **Campos compuestos en Bulk API 2.0**
 
-Bulk API 2.0 no admite direcciones como `BillingAddress`, geolocalizaciones ni `FIELDS()`. Nodal lo detecta antes de crear el job. Pulsa **Cambiar y ejecutar** y sustituirá cada uno por sus campos: `BillingStreet`, `BillingCity`, etc.
+Bulk API 2.0 no admite direcciones como `BillingAddress`, geolocalizaciones ni `FIELDS()`. Nodal Studio lo detecta antes de crear el job. Pulsa **Cambiar y ejecutar** y sustituirá cada uno por sus campos: `BillingStreet`, `BillingCity`, etc.
 
 ![Aviso de campo compuesto con el botón para cambiarlo](img/data-export-compuestos.png)
 *[CAPTURA: data-export-compuestos.png] · 1280 × 800 px*
@@ -274,6 +278,8 @@ Pulsa **Enviar a Jobs** para lanzar la consulta como job y no esperar. Puedes ce
 2. Abre la flecha contigua para elegir el formato y la zona horaria.
 
 Los formatos son `DD/MM/YYYY HH:mm`, `YYYY-MM-DD HH:mm:ss` y las dos variantes de solo fecha. La zona puede ser la hora local del navegador o UTC. El formato se aplica también a lo que copias y descargas. El valor original aparece al pasar el cursor y es el que se usa para ordenar y editar.
+
+El cambio vale solo para la página abierta: al cerrarla o recargarla, Data Export vuelve al formato predeterminado, que se elige en **Options › Fechas en Data Export**.
 
 ![Menú del formato de fechas](img/data-export-menu-fechas.png)
 *[CAPTURA: data-export-menu-fechas.png] · 1280 × 800 px*
@@ -312,7 +318,7 @@ El nombre se pide a partir de 11 registros y siempre en Producción. Los registr
 | CSV, JSON (descargar) | Archivo. El CSV conserva los acentos al abrirlo en Excel |
 | CSV en partes… | Varios archivos. Aparece con resultados grandes |
 
-Nodal no genera archivos `.xlsx`: para Excel, usa el botón **Excel** y pega, o descarga el CSV.
+Nodal Studio no genera archivos `.xlsx`: para Excel, usa el botón **Excel** y pega, o descarga el CSV.
 
 **Guardar consultas y usar el historial**
 
@@ -326,7 +332,7 @@ Nodal no genera archivos `.xlsx`: para Excel, usa el botón **Excel** y pega, o 
 - `Ctrl+Espacio` abre las sugerencias y `Ctrl+Shift+F` da formato a la SOQL.
 - La consulta en curso se guarda sola y se recupera al volver.
 - A partir de 50.000 filas el resultado es de solo lectura, también con REST.
-- El botón de la campana ajusta el sonido y los avisos al terminar.
+- El botón de la campana ajusta el sonido al terminar, solo en la página abierta.
 
 ### Errores comunes
 
@@ -350,7 +356,7 @@ Nodal no genera archivos `.xlsx`: para Excel, usa el botón **Excel** y pega, o 
 
 **1. Cargar los datos.** Pega desde Excel en **Data**, pulsa **Cargar archivo** o arrastra un archivo `.csv`, `.tsv`, `.xlsx`, `.xlsm` o `.xls`. La primera fila debe tener los nombres de los campos. Si el libro tiene varias hojas, elige una en **Hoja**. El archivo se lee en tu equipo.
 
-**2. Comprobar el objeto.** Nodal lo detecta por el prefijo de la columna `Id` o por la columna de tipo que exportan otras herramientas. Si no lo detecta, escríbelo en **Object**.
+**2. Comprobar el objeto.** Nodal Studio lo detecta por el prefijo de la columna `Id` o por la columna de tipo que exportan otras herramientas. Si no lo detecta, escríbelo en **Object**.
 
 **3. Elegir la acción y la API.**
 
@@ -381,7 +387,7 @@ Reasigna las columnas rojas con su lista, o pulsa **Skip all unknown fields**.
 | Opción | Efecto |
 |---|---|
 | **Fechas** | `DD/MM/AAAA` o `MM/DD/AAAA`. **Auto** lo deduce de los datos |
-| **Decimales** | `1.234,56` o `1,234.56`. Si un valor es ambiguo, Nodal pide elegir |
+| **Decimales** | `1.234,56` o `1,234.56`. Si un valor es ambiguo, Nodal Studio pide elegir |
 | **Vacías = null** | Activado, una celda vacía borra el valor del campo. Desactivado, se ignora |
 | `#N/A` en una celda | Siempre borra el valor |
 
@@ -419,7 +425,7 @@ Las fechas y los números de un libro de Excel se leen con su valor exacto, sin 
 
 **Para qué sirve.** Sigue los jobs de Bulk API 2.0 de la org, de consulta y de carga, y descarga sus resultados. Incluye los creados con otras herramientas que puedas ver.
 
-**Cómo abrirlo.** Pulsa **Jobs** en la barra superior de cualquier página de Nodal, o **Ver en Jobs** después de usar **Enviar a Jobs**.
+**Cómo abrirlo.** Pulsa **Jobs** en la barra superior de cualquier página de Nodal Studio, o **Ver en Jobs** después de usar **Enviar a Jobs**.
 
 ![Lista de jobs](img/bulk-jobs.png)
 *[CAPTURA: bulk-jobs.png] · 1280 × 800 px*
@@ -454,7 +460,7 @@ Cada parte repite los encabezados y ningún registro queda cortado entre dos arc
 
 **Fallidos** y **Sin procesar** mantienen las fechas en formato ISO, aunque uses fechas cortas, para que puedas corregirlos y volver a importarlos.
 
-**Filtrar y consultar.** Usa **Todos / Query / Ingest**, el estado, el buscador o **Desde Nodal**. El icono de información abre el detalle, con el error y los tiempos.
+**Filtrar y consultar.** Usa **Todos / Query / Ingest**, el estado, el buscador o **Desde Nodal Studio**. El icono de información abre el detalle, con el error y los tiempos.
 
 ### Atajos y consejos
 
@@ -484,7 +490,7 @@ Cada parte repite los encabezados y ningún registro queda cortado entre dos arc
 
 1. Elige el método: **GET, POST, PUT, PATCH** o **DELETE**.
 2. Escribe la ruta. `/limits` equivale a `/services/data/v62.0/limits`.
-3. Si el método lleva cuerpo, escribe el JSON. Nodal indica si es válido o en qué línea está el error. **Formatear** lo ordena.
+3. Si el método lleva cuerpo, escribe el JSON. Nodal Studio indica si es válido o en qué línea está el error. **Formatear** lo ordena.
 4. Pulsa **Enviar** o `Ctrl+Enter`.
 5. Revisa el estado, el tiempo y la respuesta. Cambia entre **Árbol** y **Texto**, o usa **Expandir** y **Colapsar**.
 
@@ -542,7 +548,7 @@ Cada parte repite los encabezados y ningún registro queda cortado entre dos arc
 | Qué ves | Qué hacer |
 |---|---|
 | No hay salida USER_DEBUG | Sube el **Nivel Apex** y comprueba que el código llama a `System.debug` |
-| Se cortó la conexión durante la ejecución | Nodal no la repite, porque el código pudo haberse ejecutado. Compruébalo en la org |
+| Se cortó la conexión durante la ejecución | Nodal Studio no la repite, porque el código pudo haberse ejecutado. Compruébalo en la org |
 | Error de permisos | El usuario necesita permiso para ejecutar Apex y usar la API |
 
 ## 10. Debug Logs
@@ -634,7 +640,7 @@ Cada parte repite los encabezados y ningún registro queda cortado entre dos arc
 
 ## 13. Options, sonido y notificaciones
 
-**Para qué sirve.** Reúne las preferencias de Nodal, los avisos y las copias de seguridad. Los cambios se aplican al instante.
+**Para qué sirve.** Reúne las preferencias de Nodal Studio, los avisos y las copias de seguridad. Los cambios se aplican al instante.
 
 **Cómo abrirlo.** Pulsa **Options** en el panel o en la barra superior.
 
@@ -643,11 +649,11 @@ Cada parte repite los encabezados y ningún registro queda cortado entre dos arc
 
 ### Paso a paso
 
-**Panel.** Pestaña inicial, **API Version predeterminada**, **Apariencia** y botones de la barra.
+**Panel.** Pestaña inicial, **API Version predeterminada**, **Tema**, **Escala de la interfaz**, **Fuente del editor (Query / Apex)** y botones de la barra.
 
 **Orgs y favicon.** Color, etiqueta y versión de API de cada org que hayas abierto con el panel.
 
-**Fechas en Data Export.** El mismo formato y zona horaria que en Data Export.
+**Fechas en Data Export.** El formato y la zona horaria con los que se abre Data Export. También se usan al descargar resultados desde Jobs.
 
 **Sonido de las notificaciones**
 
@@ -661,8 +667,8 @@ Cada parte repite los encabezados y ningún registro queda cortado entre dos arc
 
 | Aviso | Cuándo aparece |
 |---|---|
-| Tarjeta al terminar | En la esquina inferior derecha de Nodal. Si la pestaña está oculta, espera a que vuelvas |
-| Escritorio | Notificación del sistema. Por defecto, solo si la pestaña de Nodal no está activa |
+| Tarjeta al terminar | En la esquina inferior derecha de Nodal Studio. Si la pestaña está oculta, espera a que vuelvas |
+| Escritorio | Notificación del sistema. Por defecto, solo si la pestaña de Nodal Studio no está activa |
 | Toasts | Mensajes breves, como «copiado». Puedes elegir la posición y la duración |
 
 **Duración mínima de la operación** decide a partir de cuántos segundos se avisa. Por defecto son 3. Con 0 se avisa siempre.
@@ -679,8 +685,8 @@ Incluye las preferencias, las orgs, las consultas y los scripts guardados. No in
 
 ### Atajos y consejos
 
-- La campana de Data Export y Jobs abre los mismos ajustes de sonido.
-- Exporta una copia antes de desinstalar Nodal: al desinstalarla se borran sus datos.
+- La campana de Data Export y Jobs cambia el sonido solo en la página abierta. Al cerrarla o recargarla vuelven los ajustes de Options, donde también se carga el audio propio.
+- Exporta una copia antes de desinstalar Nodal Studio: al desinstalarla se borran sus datos.
 
 ### Errores comunes
 
@@ -737,9 +743,9 @@ Otras diferencias dependen de la propia org:
 
 | Mensaje o síntoma | Causa | Solución |
 |---|---|---|
-| La sesión expiró o no es válida | Salesforce cerró la sesión | Inicia sesión en otra pestaña y repite la acción. No hace falta recargar Nodal |
-| No se encontró una sesión activa | No has iniciado sesión en esa org | Inicia sesión y abre Nodal desde la org |
-| Ahora hay iniciada sesión como otro usuario | Cambiaste de usuario en el navegador | Recarga la página de Nodal |
+| La sesión expiró o no es válida | Salesforce cerró la sesión | Inicia sesión en otra pestaña y repite la acción. No hace falta recargar Nodal Studio |
+| No se encontró una sesión activa | No has iniciado sesión en esa org | Inicia sesión y abre Nodal Studio desde la org |
+| Ahora hay iniciada sesión como otro usuario | Cambiaste de usuario en el navegador | Recarga la página de Nodal Studio |
 | Bulk API 2.0 no admite `BillingAddress` | Es un campo compuesto | Pulsa **Cambiar y ejecutar** |
 | Bulk API 2.0 no admite `GROUP BY`… | La consulta usa algo que esa API no permite | Desactiva **Bulk API 2.0** |
 | Esta org restringe el uso de la API a las apps aprobadas | API Access Control | Solo puede resolverlo el administrador de la org |
